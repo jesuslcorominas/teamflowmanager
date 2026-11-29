@@ -195,14 +195,16 @@ traducidas antes de ofrecerla.
 | Política de privacidad | `https://teamflow-manager-897a3.web.app/privacy.html` |
 | Términos de uso | `https://teamflow-manager-897a3.web.app/terms.html` |
 | Borrado de cuenta (URL) | `https://teamflow-manager-897a3.web.app/delete-account.html` |
-| Email de contacto | `jesuslcorominas@gmail.com` |
+| Email de contacto | `teamfmanager@gmail.com` |
 
 > Las tres páginas se sirven desde Firebase Hosting en el proyecto de producción
 > `teamflow-manager-897a3`, y requieren `firebase deploy --only hosting
 > --project teamflow-manager-897a3` antes de darlas de alta en la ficha: Play
 > valida que la URL responda.
 >
-> El correo es el que ya figura en la ficha de Play. Antes se usaba
+> El correo es la cuenta propia de la app, y es el que tiene que figurar en la
+> ficha de Play y en todo lo que ve el usuario. El correo personal del
+> desarrollador no aparece en ningún dato de la app. Antes se usaba
 > `privacidad@teamflowmanager.app`, que no podía existir porque ese dominio no
 > está registrado.
 >
