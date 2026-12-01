@@ -133,7 +133,8 @@ GESTIÓN DEL CLUB Y DEL EQUIPO
   entrenador y staff.
 • Fútbol 5, 7, 8 u 11: elige el formato de cada equipo.
 • Ficha de jugador completa: nombre, dorsal, posiciones, capitán y fotografía.
-• Invita a otros miembros del cuerpo técnico con un enlace y compartid el equipo.
+• Invita a tu cuerpo técnico al club con un código y asigna a cada entrenador su
+  equipo.
 
 PARTIDOS EN TIEMPO REAL
 • Convoca a los jugadores y prepara el once inicial antes de empezar.
