@@ -212,7 +212,7 @@ Los textos están redactados en la sección 5 de
 En **Configuración de la tienda**, aparte:
 
 - [ ] Categoría: **Deportes**
-- [ ] Correo de contacto: `jesuslcorominas@gmail.com` — tiene que ser un
+- [ ] Correo de contacto: `teamfmanager@gmail.com` — tiene que ser un
       buzón que leas de verdad, porque se publica en la ficha
 - [ ] Países: elegir dónde se distribuye (empezar por España es razonable)
 
