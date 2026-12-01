@@ -52,7 +52,7 @@
 - **Notification preferences** — Global toggles for match events and goals, with per-team overrides, configurable from Settings
 
 ### Invitations & deep linking
-- **Team invitations** — Shareable invitation links with regenerable codes (Firebase Cloud Functions short links)
+- **Club invitations** — Members join a club with an invitation code; the president assigns each team its coach
 - **Deep links** — Direct app navigation from notifications and shared links (`teamflowmanager://`)
 
 ### Cross-platform & sync
