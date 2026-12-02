@@ -4,7 +4,9 @@ import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
 import com.jesuslcorominas.teamflowmanager.domain.config.FeatureFlags
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
+import com.jesuslcorominas.teamflowmanager.domain.model.InvalidPlayerNumberException
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
+import com.jesuslcorominas.teamflowmanager.domain.model.PlayerNumberError
 import com.jesuslcorominas.teamflowmanager.domain.model.Position
 import com.jesuslcorominas.teamflowmanager.domain.usecase.AddPlayerUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetCaptainPlayerUseCase
@@ -14,6 +16,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.RemovePlayerAsCaptainU
 import com.jesuslcorominas.teamflowmanager.domain.usecase.SetPlayerAsCaptainUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdatePlayerUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdateScheduledMatchesCaptainUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.ValidatePlayerNumberUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -47,6 +50,7 @@ class PlayerWizardViewModelTest {
     private lateinit var setPlayerAsCaptainUseCase: SetPlayerAsCaptainUseCase
     private lateinit var removePlayerAsCaptainUseCase: RemovePlayerAsCaptainUseCase
     private lateinit var getScheduledMatchesUseCase: GetScheduledMatchesUseCase
+    private lateinit var validatePlayerNumberUseCase: ValidatePlayerNumberUseCase
     private lateinit var analyticsTracker: AnalyticsTracker
     private lateinit var crashReporter: CrashReporter
     private lateinit var featureFlags: FeatureFlags
@@ -62,6 +66,8 @@ class PlayerWizardViewModelTest {
         setPlayerAsCaptainUseCase = mockk(relaxed = true)
         removePlayerAsCaptainUseCase = mockk(relaxed = true)
         getScheduledMatchesUseCase = mockk()
+        validatePlayerNumberUseCase = mockk()
+        coEvery { validatePlayerNumberUseCase(any(), any()) } returns null
         analyticsTracker = mockk(relaxed = true)
         crashReporter = mockk(relaxed = true)
         featureFlags = mockk(relaxed = true)
@@ -82,6 +88,7 @@ class PlayerWizardViewModelTest {
         setPlayerAsCaptainUseCase = setPlayerAsCaptainUseCase,
         removePlayerAsCaptainUseCase = removePlayerAsCaptainUseCase,
         getScheduledMatchesUseCase = getScheduledMatchesUseCase,
+        validatePlayerNumberUseCase = validatePlayerNumberUseCase,
         analyticsTracker = analyticsTracker,
         crashReporter = crashReporter,
         featureFlags = featureFlags,
@@ -97,6 +104,7 @@ class PlayerWizardViewModelTest {
         setPlayerAsCaptainUseCase = setPlayerAsCaptainUseCase,
         removePlayerAsCaptainUseCase = removePlayerAsCaptainUseCase,
         getScheduledMatchesUseCase = getScheduledMatchesUseCase,
+        validatePlayerNumberUseCase = validatePlayerNumberUseCase,
         analyticsTracker = analyticsTracker,
         crashReporter = crashReporter,
         featureFlags = featureFlags,
@@ -278,23 +286,93 @@ class PlayerWizardViewModelTest {
     // --- Step navigation ---
 
     @Test
-    fun `goToNextStep should advance from PLAYER_DATA to POSITIONS`() {
+    fun `goToNextStep should advance from PLAYER_DATA to POSITIONS`() = runTest(testDispatcher) {
         // Given
         val viewModel = createViewModelForCreate()
+        viewModel.setPlayerData("John", "Doe", "10", false, null)
         assertEquals(PlayerWizardStep.PLAYER_DATA, viewModel.currentStep.value)
 
         // When
         viewModel.goToNextStep()
+        advanceUntilIdle()
 
         // Then
+        assertEquals(PlayerWizardStep.POSITIONS, viewModel.currentStep.value)
+        assertNull(viewModel.numberError.value)
+        coVerify { validatePlayerNumberUseCase("", 10) }
+    }
+
+    @Test
+    fun `goToNextStep should stay on PLAYER_DATA when the number is already taken`() = runTest(testDispatcher) {
+        // Given
+        coEvery { validatePlayerNumberUseCase("", 7) } returns PlayerNumberError.ALREADY_TAKEN
+        val viewModel = createViewModelForCreate()
+        viewModel.setPlayerData("John", "Doe", "7", false, null)
+
+        // When
+        viewModel.goToNextStep()
+        advanceUntilIdle()
+
+        // Then
+        assertEquals(PlayerWizardStep.PLAYER_DATA, viewModel.currentStep.value)
+        assertEquals(PlayerNumberError.ALREADY_TAKEN, viewModel.numberError.value)
+    }
+
+    @Test
+    fun `goToNextStep should stay on PLAYER_DATA when the number is out of range`() = runTest(testDispatcher) {
+        // Given
+        coEvery { validatePlayerNumberUseCase("", 0) } returns PlayerNumberError.OUT_OF_RANGE
+        val viewModel = createViewModelForCreate()
+        viewModel.setPlayerData("John", "Doe", "00", false, null)
+
+        // When
+        viewModel.goToNextStep()
+        advanceUntilIdle()
+
+        // Then
+        assertEquals(PlayerWizardStep.PLAYER_DATA, viewModel.currentStep.value)
+        assertEquals(PlayerNumberError.OUT_OF_RANGE, viewModel.numberError.value)
+    }
+
+    @Test
+    fun `goToNextStep should validate the number against the edited player`() = runTest(testDispatcher) {
+        // Given
+        coEvery { getPlayerByIdUseCase.invoke("5") } returns makePlayer(id = "5", number = 100)
+        val viewModel = createViewModelForEdit("5")
+        advanceUntilIdle()
+
+        // When
+        viewModel.goToNextStep()
+        advanceUntilIdle()
+
+        // Then
+        coVerify { validatePlayerNumberUseCase("5", 100) }
         assertEquals(PlayerWizardStep.POSITIONS, viewModel.currentStep.value)
     }
 
     @Test
-    fun `goToPreviousStep should go back from POSITIONS to PLAYER_DATA`() {
+    fun `clearNumberError should remove the number error`() = runTest(testDispatcher) {
+        // Given
+        coEvery { validatePlayerNumberUseCase("", 7) } returns PlayerNumberError.ALREADY_TAKEN
+        val viewModel = createViewModelForCreate()
+        viewModel.setPlayerData("John", "Doe", "7", false, null)
+        viewModel.goToNextStep()
+        advanceUntilIdle()
+
+        // When
+        viewModel.clearNumberError()
+
+        // Then
+        assertNull(viewModel.numberError.value)
+    }
+
+    @Test
+    fun `goToPreviousStep should go back from POSITIONS to PLAYER_DATA`() = runTest(testDispatcher) {
         // Given
         val viewModel = createViewModelForCreate()
+        viewModel.setPlayerData("John", "Doe", "10", false, null)
         viewModel.goToNextStep()
+        advanceUntilIdle()
         assertEquals(PlayerWizardStep.POSITIONS, viewModel.currentStep.value)
 
         // When
@@ -336,6 +414,29 @@ class PlayerWizardViewModelTest {
         assertTrue(saved)
         coVerify { addPlayerUseCase.invoke(any()) }
     }
+
+    @Test
+    fun `savePlayer should return to PLAYER_DATA with the error when the number is rejected`() =
+        runTest(testDispatcher) {
+            // Given
+            coEvery { getCaptainPlayerUseCase.invoke() } returns null
+            coEvery { addPlayerUseCase.invoke(any()) } throws
+                InvalidPlayerNumberException(PlayerNumberError.ALREADY_TAKEN)
+            val viewModel = createViewModelForCreate()
+            viewModel.setPlayerData("John", "Doe", "7", false, null)
+            viewModel.goToNextStep()
+            advanceUntilIdle()
+            var saved = false
+
+            // When
+            viewModel.savePlayer { saved = true }
+            advanceUntilIdle()
+
+            // Then
+            assertFalse(saved)
+            assertEquals(PlayerWizardStep.PLAYER_DATA, viewModel.currentStep.value)
+            assertEquals(PlayerNumberError.ALREADY_TAKEN, viewModel.numberError.value)
+        }
 
     @Test
     fun `savePlayer should update existing player when in edit mode`() = runTest(testDispatcher) {

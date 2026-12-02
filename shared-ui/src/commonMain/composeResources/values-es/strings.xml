@@ -104,6 +104,8 @@
     <string name="last_name">Apellido (opcional)</string>
     <string name="number">Dorsal</string>
     <string name="number_required">El dorsal es obligatorio</string>
+    <string name="number_out_of_range">El dorsal debe estar entre 1 y 99</string>
+    <string name="number_already_taken">Ese dorsal ya lo tiene otro jugador</string>
     <string name="is_captain">Capitán del Equipo</string>
     <string name="team_captain">Capitán</string>
     <string name="captain_confirm_title">¿Cambiar Capitán del Equipo?</string>

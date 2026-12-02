@@ -7,7 +7,9 @@ import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
 import com.jesuslcorominas.teamflowmanager.domain.config.FeatureFlags
+import com.jesuslcorominas.teamflowmanager.domain.model.InvalidPlayerNumberException
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
+import com.jesuslcorominas.teamflowmanager.domain.model.PlayerNumberError
 import com.jesuslcorominas.teamflowmanager.domain.model.Position
 import com.jesuslcorominas.teamflowmanager.domain.usecase.AddPlayerUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetCaptainPlayerUseCase
@@ -17,6 +19,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.RemovePlayerAsCaptainU
 import com.jesuslcorominas.teamflowmanager.domain.usecase.SetPlayerAsCaptainUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdatePlayerUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdateScheduledMatchesCaptainUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.ValidatePlayerNumberUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +35,7 @@ class PlayerWizardViewModel(
     private val setPlayerAsCaptainUseCase: SetPlayerAsCaptainUseCase,
     private val removePlayerAsCaptainUseCase: RemovePlayerAsCaptainUseCase,
     private val getScheduledMatchesUseCase: GetScheduledMatchesUseCase,
+    private val validatePlayerNumberUseCase: ValidatePlayerNumberUseCase,
     private val analyticsTracker: AnalyticsTracker,
     private val crashReporter: CrashReporter,
     private val featureFlags: FeatureFlags,
@@ -51,6 +55,10 @@ class PlayerWizardViewModel(
 
     private val _showExitDialog = MutableStateFlow(false)
     val showExitDialog: StateFlow<Boolean> = _showExitDialog.asStateFlow()
+
+    /** Why the jersey number was rejected, shown on the player data step. */
+    private val _numberError = MutableStateFlow<PlayerNumberError?>(null)
+    val numberError: StateFlow<PlayerNumberError?> = _numberError.asStateFlow()
 
     // Player data being built/edited
     private var firstName: String = ""
@@ -181,14 +189,29 @@ class PlayerWizardViewModel(
 
     fun resetStep() {
         _currentStep.value = PlayerWizardStep.PLAYER_DATA
+        _numberError.value = null
+    }
+
+    fun clearNumberError() {
+        _numberError.value = null
     }
 
     fun goToNextStep() {
-        _currentStep.value =
-            when (_currentStep.value) {
-                PlayerWizardStep.PLAYER_DATA -> PlayerWizardStep.POSITIONS
-                PlayerWizardStep.POSITIONS -> PlayerWizardStep.POSITIONS // Stay on last step
-            }
+        if (_currentStep.value != PlayerWizardStep.PLAYER_DATA) return // Stay on last step
+
+        // The number is checked here so the error shows next to the field, before the
+        // positions step. The use cases check it again when saving.
+        viewModelScope.launch {
+            val parsedNumber = number.toIntOrNull()
+            val error =
+                if (parsedNumber == null) {
+                    PlayerNumberError.OUT_OF_RANGE
+                } else {
+                    validatePlayerNumberUseCase(playerId, parsedNumber)
+                }
+            _numberError.value = error
+            if (error == null) _currentStep.value = PlayerWizardStep.POSITIONS
+        }
     }
 
     fun goToPreviousStep() {
@@ -340,6 +363,10 @@ class PlayerWizardViewModel(
                 )
 
                 onSuccess()
+            } catch (e: InvalidPlayerNumberException) {
+                // A teammate took the number after the data step was validated.
+                _numberError.value = e.error
+                _currentStep.value = PlayerWizardStep.PLAYER_DATA
             } catch (e: Exception) {
                 crashReporter.recordException(e)
                 crashReporter.log("Error saving player in wizard: ${e.message}")

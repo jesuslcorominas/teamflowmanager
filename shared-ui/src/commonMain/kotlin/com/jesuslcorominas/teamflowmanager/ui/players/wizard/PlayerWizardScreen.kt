@@ -45,6 +45,7 @@ fun PlayerWizardScreen(
     val currentStep by wizardViewModel.currentStep.collectAsState()
     val captainConfirmationState by wizardViewModel.captainConfirmationState.collectAsState()
     val showExitDialog by wizardViewModel.showExitDialog.collectAsState()
+    val numberError by wizardViewModel.numberError.collectAsState()
 
     // Reset to first step on every entry — on iOS the ViewModel is cached in the root
     // ViewModelStore (no NavBackStackEntry lifecycle), so _currentStep can retain
@@ -85,6 +86,8 @@ fun PlayerWizardScreen(
                                     initialIsCaptain = wizardViewModel.getIsCaptain(),
                                     initialImageUri = wizardViewModel.getImageUri(),
                                     isImageUploadEnabled = PLAYER_PHOTO_ENABLED && wizardViewModel.isImageUploadEnabled,
+                                    numberRuleError = numberError,
+                                    onNumberEdited = { wizardViewModel.clearNumberError() },
                                     onDataChanged = { firstName, lastName, number, isCaptain, imageUri ->
                                         wizardViewModel.setPlayerData(firstName, lastName, number, isCaptain, imageUri)
                                     },
