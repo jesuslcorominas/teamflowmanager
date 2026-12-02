@@ -87,7 +87,7 @@ actual fun PlayerDataStep(
     onNumberEdited: () -> Unit,
     onDataChanged: (String, String, String, Boolean, String?) -> Unit,
     onNext: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: (hasPendingChanges: Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -274,7 +274,18 @@ actual fun PlayerDataStep(
         Spacer(modifier = Modifier.weight(1f))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
+            OutlinedButton(
+                onClick = {
+                    // These edits only reach the ViewModel on "Next", so tell it here whether there is anything to lose (#511).
+                    val hasPendingChanges =
+                        firstName != initialFirstName ||
+                            lastName != initialLastName ||
+                            number != initialNumber ||
+                            isCaptain != initialIsCaptain ||
+                            imageUri != initialImageUri
+                    onCancel(hasPendingChanges)
+                },
+            ) { Text(stringResource(Res.string.cancel)) }
             Button(onClick = validateAndNext, enabled = !isValidatingNumber) { Text(stringResource(Res.string.next)) }
         }
     }

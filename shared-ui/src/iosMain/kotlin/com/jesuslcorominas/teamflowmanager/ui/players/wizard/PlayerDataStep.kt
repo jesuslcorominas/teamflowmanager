@@ -70,7 +70,7 @@ actual fun PlayerDataStep(
     onNumberEdited: () -> Unit,
     onDataChanged: (String, String, String, Boolean, String?) -> Unit,
     onNext: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: (hasPendingChanges: Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -232,7 +232,18 @@ actual fun PlayerDataStep(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
+            OutlinedButton(
+                onClick = {
+                    // These edits only reach the ViewModel on "Next", so tell it here whether there is
+                    // anything to lose (#511). iOS has no photo picker yet, so the image never changes.
+                    val hasPendingChanges =
+                        firstName != initialFirstName ||
+                            lastName != initialLastName ||
+                            number != initialNumber ||
+                            isCaptain != initialIsCaptain
+                    onCancel(hasPendingChanges)
+                },
+            ) { Text(stringResource(Res.string.cancel)) }
             Button(onClick = validateAndNext, enabled = !isValidatingNumber) { Text(stringResource(Res.string.next)) }
         }
     }

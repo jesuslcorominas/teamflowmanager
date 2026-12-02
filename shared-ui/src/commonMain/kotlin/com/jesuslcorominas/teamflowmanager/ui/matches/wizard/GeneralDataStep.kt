@@ -87,7 +87,7 @@ fun GeneralDataStep(
     initialNumberOfPeriods: Int,
     onDataChanged: (String, String, Long?, Long?, Int) -> Unit,
     onNext: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: (hasPendingChanges: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     homeGround: String? = null,
     periodTypeSelectable: Boolean = true,
@@ -342,7 +342,17 @@ fun GeneralDataStep(
             horizontalArrangement = Arrangement.spacedBy(TFMSpacing.spacing02),
         ) {
             Button(
-                onClick = onCancel,
+                onClick = {
+                    // These edits only reach the ViewModel on "Next", so tell it here whether
+                    // there is anything to lose (#511). Defaults count as untouched.
+                    val hasPendingChanges =
+                        opponent != initialOpponent ||
+                            location != initialLocation ||
+                            selectedDateMillis != (initialDate ?: defaultDateMillis) ||
+                            selectedTimeMillis != (initialTime ?: defaultTimeMillis) ||
+                            numberOfPeriods != initialNumberOfPeriods
+                    onCancel(hasPendingChanges)
+                },
                 modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(Res.string.cancel))
