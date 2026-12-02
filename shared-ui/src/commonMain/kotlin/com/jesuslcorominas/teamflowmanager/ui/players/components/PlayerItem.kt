@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,6 +45,7 @@ import teamflowmanager.shared_ui.generated.resources.captain_badge
 import teamflowmanager.shared_ui.generated.resources.delete
 import teamflowmanager.shared_ui.generated.resources.edit_player_title
 import teamflowmanager.shared_ui.generated.resources.goalkeeper_badge
+import teamflowmanager.shared_ui.generated.resources.team_captain
 
 @Composable
 fun PlayerItem(
@@ -132,7 +135,10 @@ fun PlayerItem(
                 }
 
                 if (showCaptainBadge) {
-                    PlayerBadge(badge = stringResource(Res.string.captain_badge))
+                    PlayerBadge(
+                        badge = stringResource(Res.string.captain_badge),
+                        contentDescription = stringResource(Res.string.team_captain),
+                    )
                 }
 
                 if (showGoalkeeperBadge) {
@@ -190,13 +196,19 @@ fun PlayerItem(
 fun PlayerBadge(
     badge: String,
     background: Color = MaterialTheme.colorScheme.primary,
+    contentDescription: String? = null,
 ) {
     Box(
         modifier =
             Modifier
                 .size(24.dp)
                 .clip(CircleShape)
-                .background(background),
+                .background(background)
+                .then(
+                    contentDescription?.let {
+                        Modifier.clearAndSetSemantics { this.contentDescription = it }
+                    } ?: Modifier,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
