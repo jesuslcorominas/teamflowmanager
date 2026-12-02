@@ -35,6 +35,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,7 +99,10 @@ class MatchCreationWizardViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel(matchId: String = ""): MatchCreationWizardViewModel {
+    private fun createViewModel(
+        matchId: String = "",
+        timeZone: TimeZone = TimeZone.UTC,
+    ): MatchCreationWizardViewModel {
         return MatchCreationWizardViewModel(
             matchId = matchId,
             getPlayersUseCase = getPlayersUseCase,
@@ -112,6 +117,7 @@ class MatchCreationWizardViewModelTest {
             updateMatchUseCase = updateMatchUseCase,
             analyticsTracker = analyticsTracker,
             crashReporter = crashReporter,
+            timeZoneProvider = { timeZone },
         )
     }
 
@@ -268,7 +274,7 @@ class MatchCreationWizardViewModelTest {
         // Given
         viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
-        viewModel.setGeneralData("Opponent", "Location", 1000L, 3600000L, 2)
+        viewModel.setGeneralData("Opponent", "Location", 86400000L, 3600000L, 2)
         viewModel.setSquadCallUp(setOf("1", "2", "3", "4", "5", "6"))
         viewModel.setCaptain("2")
         viewModel.setStartingLineup(setOf("1", "2", "3", "4", "5"))
@@ -279,7 +285,7 @@ class MatchCreationWizardViewModelTest {
         // Then
         assertEquals("Opponent", match.opponent)
         assertEquals("Location", match.location)
-        assertEquals(1000L + 3600000L, match.dateTime)
+        assertEquals(86400000L + 3600000L, match.dateTime)
         assertEquals(6, match.squadCallUpIds.size)
         assertEquals("2", match.captainId)
         assertEquals(5, match.startingLineupIds.size)
@@ -307,7 +313,7 @@ class MatchCreationWizardViewModelTest {
         // Given
         viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
-        viewModel.setGeneralData("Opponent", "Location", 1000L, 0L, 2) // 00:00 time
+        viewModel.setGeneralData("Opponent", "Location", 86400000L, 0L, 2) // 00:00 time
         viewModel.setSquadCallUp(setOf("1", "2", "3", "4", "5", "6"))
         viewModel.setCaptain("2")
         viewModel.setStartingLineup(setOf("1", "2", "3", "4", "5"))
@@ -318,7 +324,7 @@ class MatchCreationWizardViewModelTest {
         // Then
         assertEquals("Opponent", match.opponent)
         assertEquals("Location", match.location)
-        assertEquals(1000L + 0L, match.dateTime) // dateTime = date + time = 1000L
+        assertEquals(86400000L, match.dateTime) // 00:00 UTC of the picker date
         assertEquals(6, match.squadCallUpIds.size)
         assertEquals("2", match.captainId)
         assertEquals(5, match.startingLineupIds.size)
@@ -445,6 +451,44 @@ class MatchCreationWizardViewModelTest {
         assertEquals("2", viewModel.getCaptainId())
         assertEquals(setOf("1", "2", "3"), viewModel.getSquadCallUpIds())
         assertEquals(setOf("1", "2"), viewModel.getStartingLineupIds())
+    }
+
+    @Test
+    fun `buildMatch interprets the selected time in the device time zone`() = runTest(testDispatcher) {
+        // Given - 10/01/2026 (UTC midnight from the date picker) at 18:00 in Madrid
+        viewModel = createViewModel(timeZone = TimeZone.of("Europe/Madrid"))
+        advanceUntilIdle()
+        val pickerDate = Instant.parse("2026-01-10T00:00:00Z").toEpochMilliseconds()
+        viewModel.setGeneralData("Opponent", "Location", pickerDate, 18 * 3600000L, 2)
+
+        // When
+        val match = viewModel.buildMatch()
+
+        // Then - 18:00 in Madrid (UTC+1) is 17:00 UTC
+        assertEquals(Instant.parse("2026-01-10T17:00:00Z").toEpochMilliseconds(), match.dateTime)
+    }
+
+    @Test
+    fun `edit mode loads the local date and time in the device time zone`() = runTest(testDispatcher) {
+        // Given - a match at 2026-01-10T17:00Z, which is 18:00 in Madrid
+        val matchId = "99"
+        val match = Match(
+            id = matchId,
+            teamName = "Team",
+            opponent = "FC Test",
+            location = "Home Ground",
+            dateTime = Instant.parse("2026-01-10T17:00:00Z").toEpochMilliseconds(),
+            periodType = PeriodType.HALF_TIME,
+        )
+        coEvery { getMatchByIdUseCase.invoke(matchId) } returns flowOf(match)
+
+        // When
+        viewModel = createViewModel(matchId, TimeZone.of("Europe/Madrid"))
+        advanceUntilIdle()
+
+        // Then
+        assertEquals(Instant.parse("2026-01-10T00:00:00Z").toEpochMilliseconds(), viewModel.getDate())
+        assertEquals(18 * 3600000L, viewModel.getTime())
     }
 
     // ── hasUnsavedChanges ─────────────────────────────────────────────────────

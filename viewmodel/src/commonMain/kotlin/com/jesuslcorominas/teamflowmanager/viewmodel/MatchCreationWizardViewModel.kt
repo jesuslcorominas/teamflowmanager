@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 
 class MatchCreationWizardViewModel(
     private val matchId: String,
@@ -44,6 +45,7 @@ class MatchCreationWizardViewModel(
     private val updateMatchUseCase: UpdateMatchUseCase,
     private val analyticsTracker: AnalyticsTracker,
     private val crashReporter: CrashReporter,
+    private val timeZoneProvider: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<MatchCreationWizardUiState>(MatchCreationWizardUiState.Loading)
     val uiState: StateFlow<MatchCreationWizardUiState> = _uiState.asStateFlow()
@@ -189,8 +191,9 @@ class MatchCreationWizardViewModel(
     private fun initializeFromMatch(match: Match) {
         opponent = match.opponent
         location = match.location
-        date = match.dateTime?.let { it - (it % MILLIS_PER_DAY) }
-        time = match.dateTime?.let { it % MILLIS_PER_DAY }
+        val dateAndTime = match.dateTime?.let { MatchDateTimeConverter.split(it, timeZoneProvider()) }
+        date = dateAndTime?.first
+        time = dateAndTime?.second
         numberOfPeriods = match.periodType.numberOfPeriods
         squadCallUpIds = match.squadCallUpIds.toSet()
         captainId = match.captainId
@@ -374,7 +377,7 @@ class MatchCreationWizardViewModel(
         SkeletonMatch(
             opponent = opponent,
             location = location,
-            dateTime = date?.plus(time ?: 0L),
+            dateTime = buildDateTime(),
             numberOfPeriods = numberOfPeriods,
             captainId = captainId,
             squadCallUpIds = squadCallUpIds.toList(),
@@ -442,7 +445,7 @@ class MatchCreationWizardViewModel(
                             match.copy(
                                 opponent = opponent,
                                 location = location,
-                                dateTime = date?.plus(time ?: 0L),
+                                dateTime = buildDateTime(),
                                 periodType = resolvedPeriodType,
                                 periods = updatedPeriods,
                                 squadCallUpIds = squadCallUpIds.toList(),
@@ -514,9 +517,7 @@ class MatchCreationWizardViewModel(
 
     fun isEditMode() = isEditMode
 
-    companion object {
-        private const val MILLIS_PER_DAY = 24 * 60 * 60 * 1000L
-    }
+    private fun buildDateTime(): Long? = date?.let { MatchDateTimeConverter.toInstantMillis(it, time ?: 0L, timeZoneProvider()) }
 }
 
 sealed class MatchCreationWizardUiState {
