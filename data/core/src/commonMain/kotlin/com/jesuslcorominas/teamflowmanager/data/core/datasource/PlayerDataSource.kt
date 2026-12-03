@@ -23,6 +23,14 @@ interface PlayerDataSource {
     suspend fun deletePlayer(playerId: String)
 
     /**
+     * Reads the current team's active players straight from the server, skipping the cache.
+     *
+     * Unlike [getAllPlayers], it throws when the team or its players cannot be read instead of
+     * returning an empty list, so a check built on it never passes because of a failed read.
+     */
+    suspend fun getTeamPlayersFromServer(): List<Player>
+
+    /**
      * Get all players directly (not as a Flow) for migration purposes.
      * @return List of all players
      */

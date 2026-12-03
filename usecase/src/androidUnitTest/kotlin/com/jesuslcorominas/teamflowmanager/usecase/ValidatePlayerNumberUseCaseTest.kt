@@ -6,9 +6,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.Position
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ValidatePlayerNumberUseCase
 import com.jesuslcorominas.teamflowmanager.usecase.repository.PlayerRepository
 import io.mockk.coEvery
-import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,8 +23,7 @@ class ValidatePlayerNumberUseCaseTest {
     @Before
     fun setup() {
         playerRepository = mockk()
-        every { playerRepository.getAllPlayers() } returns flowOf(listOf(teammate))
-        coEvery { playerRepository.getPlayerById(any()) } returns null
+        givenTeam(teammate)
         validatePlayerNumber = ValidatePlayerNumberUseCaseImpl(playerRepository)
     }
 
@@ -53,41 +50,68 @@ class ValidatePlayerNumberUseCaseTest {
 
     @Test
     fun `edited player cannot take a teammate number`() = runTest {
-        coEvery { playerRepository.getPlayerById("me") } returns makePlayer(id = "me", number = 10)
+        givenTeam(teammate, makePlayer(id = "me", number = 10))
 
         assertEquals(PlayerNumberError.ALREADY_TAKEN, validatePlayerNumber("me", 7))
     }
 
     @Test
     fun `edited player can keep its own number`() = runTest {
-        val me = makePlayer(id = "me", number = 10)
-        every { playerRepository.getAllPlayers() } returns flowOf(listOf(teammate, me))
-        coEvery { playerRepository.getPlayerById("me") } returns me
+        givenTeam(teammate, makePlayer(id = "me", number = 10))
 
         assertNull(validatePlayerNumber("me", 10))
     }
 
     @Test
+    fun `edited player can move to a free number`() = runTest {
+        givenTeam(teammate, makePlayer(id = "me", number = 10))
+
+        assertNull(validatePlayerNumber("me", 12))
+    }
+
+    @Test
+    fun `edited player missing from the team is checked like a new number`() = runTest {
+        assertEquals(PlayerNumberError.ALREADY_TAKEN, validatePlayerNumber("me", 7))
+        assertNull(validatePlayerNumber("me", 8))
+    }
+
+    @Test
     fun `edited player keeps a stored out of range number without error`() = runTest {
-        coEvery { playerRepository.getPlayerById("me") } returns makePlayer(id = "me", number = 100)
+        givenTeam(teammate, makePlayer(id = "me", number = 100))
 
         assertNull(validatePlayerNumber("me", 100))
     }
 
     @Test
     fun `edited player keeps a stored duplicated number without error`() = runTest {
-        val me = makePlayer(id = "me", number = 7)
-        every { playerRepository.getAllPlayers() } returns flowOf(listOf(teammate, me))
-        coEvery { playerRepository.getPlayerById("me") } returns me
+        givenTeam(teammate, makePlayer(id = "me", number = 7))
 
         assertNull(validatePlayerNumber("me", 7))
     }
 
     @Test
     fun `edited player changing a stored out of range number must pick a valid one`() = runTest {
-        coEvery { playerRepository.getPlayerById("me") } returns makePlayer(id = "me", number = 100)
+        givenTeam(teammate, makePlayer(id = "me", number = 100))
 
         assertEquals(PlayerNumberError.OUT_OF_RANGE, validatePlayerNumber("me", 120))
+    }
+
+    @Test
+    fun `a failed team read rejects the number instead of letting it through`() = runTest {
+        coEvery { playerRepository.getTeamPlayersFromServer() } throws IllegalStateException("offline")
+
+        assertEquals(PlayerNumberError.CHECK_FAILED, validatePlayerNumber("", 7))
+    }
+
+    @Test
+    fun `a failed team read does not report a stored number as out of range`() = runTest {
+        coEvery { playerRepository.getTeamPlayersFromServer() } throws IllegalStateException("offline")
+
+        assertEquals(PlayerNumberError.CHECK_FAILED, validatePlayerNumber("me", 100))
+    }
+
+    private fun givenTeam(vararg players: Player) {
+        coEvery { playerRepository.getTeamPlayersFromServer() } returns players.toList()
     }
 
     private fun makePlayer(

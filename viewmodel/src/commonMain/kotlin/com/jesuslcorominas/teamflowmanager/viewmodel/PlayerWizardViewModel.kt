@@ -20,10 +20,12 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.SetPlayerAsCaptainUseC
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdatePlayerUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdateScheduledMatchesCaptainUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ValidatePlayerNumberUseCase
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 class PlayerWizardViewModel(
     private val playerId: String,
@@ -59,6 +61,16 @@ class PlayerWizardViewModel(
     /** Why the jersey number was rejected, shown on the player data step. */
     private val _numberError = MutableStateFlow<PlayerNumberError?>(null)
     val numberError: StateFlow<PlayerNumberError?> = _numberError.asStateFlow()
+
+    /** True while «Next» is checking the number against the team; the button stays disabled. */
+    private val _isValidatingNumber = MutableStateFlow(false)
+    val isValidatingNumber: StateFlow<Boolean> = _isValidatingNumber.asStateFlow()
+
+    /** True when saving failed for a reason other than the number. */
+    private val _saveFailed = MutableStateFlow(false)
+    val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+
+    private var numberValidationJob: Job? = null
 
     // Player data being built/edited
     private var firstName: String = ""
@@ -189,29 +201,44 @@ class PlayerWizardViewModel(
 
     fun resetStep() {
         _currentStep.value = PlayerWizardStep.PLAYER_DATA
-        _numberError.value = null
+        clearNumberError()
     }
 
+    /**
+     * Called when the number is edited. Also drops a check still in flight: its answer is about
+     * the previous number, so it must neither show an error nor move to the next step.
+     */
     fun clearNumberError() {
+        numberValidationJob?.cancel()
+        numberValidationJob = null
+        _isValidatingNumber.value = false
         _numberError.value = null
     }
 
     fun goToNextStep() {
         if (_currentStep.value != PlayerWizardStep.PLAYER_DATA) return // Stay on last step
+        if (_isValidatingNumber.value) return
 
         // The number is checked here so the error shows next to the field, before the
         // positions step. The use cases check it again when saving.
-        viewModelScope.launch {
-            val parsedNumber = number.toIntOrNull()
-            val error =
-                if (parsedNumber == null) {
-                    PlayerNumberError.OUT_OF_RANGE
-                } else {
-                    validatePlayerNumberUseCase(playerId, parsedNumber)
-                }
-            _numberError.value = error
-            if (error == null) _currentStep.value = PlayerWizardStep.POSITIONS
-        }
+        _isValidatingNumber.value = true
+        numberValidationJob =
+            viewModelScope.launch {
+                val parsedNumber = number.toIntOrNull()
+                val error =
+                    if (parsedNumber == null) {
+                        PlayerNumberError.OUT_OF_RANGE
+                    } else {
+                        validatePlayerNumberUseCase(playerId, parsedNumber)
+                    }
+                _numberError.value = error
+                _isValidatingNumber.value = false
+                if (error == null) _currentStep.value = PlayerWizardStep.POSITIONS
+            }
+    }
+
+    fun dismissSaveError() {
+        _saveFailed.value = false
     }
 
     fun goToPreviousStep() {
@@ -270,7 +297,7 @@ class PlayerWizardViewModel(
                 }
             } else {
                 // No confirmation needed, save directly
-                savePlayerDirectly(player, onSuccess)
+                if (savePlayerDirectly(player)) onSuccess()
             }
         }
     }
@@ -280,28 +307,29 @@ class PlayerWizardViewModel(
         onSuccess: () -> Unit,
     ) {
         viewModelScope.launch {
-            when (val state = _captainConfirmationState.value) {
-                is CaptainConfirmationState.ConfirmReplace -> {
-                    savePlayerDirectly(state.newCaptain, onSuccess)
-                }
-                is CaptainConfirmationState.ConfirmReplaceWithMatches -> {
-                    savePlayerDirectly(state.newCaptain, onSuccess)
-                    if (keepInMatches) {
-                        updateScheduledMatchesCaptainUseCase.invoke(state.newCaptain.id)
-                    }
-                }
-                is CaptainConfirmationState.ConfirmRemove -> {
-                    savePlayerDirectly(state.player, onSuccess)
-                }
-                is CaptainConfirmationState.ConfirmRemoveWithMatches -> {
-                    savePlayerDirectly(state.player, onSuccess)
-                    if (!keepInMatches) {
-                        updateScheduledMatchesCaptainUseCase.invoke(null)
-                    }
-                }
-                else -> {}
-            }
+            val state = _captainConfirmationState.value
             _captainConfirmationState.value = CaptainConfirmationState.None
+            // Scheduled matches only follow the captain once the player is really saved: a
+            // rejected save must not leave them pointing at a captain that was never set.
+            val saved =
+                when (state) {
+                    is CaptainConfirmationState.ConfirmReplace -> savePlayerDirectly(state.newCaptain)
+                    is CaptainConfirmationState.ConfirmReplaceWithMatches ->
+                        savePlayerDirectly(state.newCaptain).also { saved ->
+                            if (saved && keepInMatches) {
+                                updateScheduledMatchesCaptainUseCase.invoke(state.newCaptain.id)
+                            }
+                        }
+                    is CaptainConfirmationState.ConfirmRemove -> savePlayerDirectly(state.player)
+                    is CaptainConfirmationState.ConfirmRemoveWithMatches ->
+                        savePlayerDirectly(state.player).also { saved ->
+                            if (saved && !keepInMatches) {
+                                updateScheduledMatchesCaptainUseCase.invoke(null)
+                            }
+                        }
+                    else -> false
+                }
+            if (saved) onSuccess()
         }
     }
 
@@ -309,69 +337,69 @@ class PlayerWizardViewModel(
         _captainConfirmationState.value = CaptainConfirmationState.None
     }
 
-    private fun savePlayerDirectly(
-        player: Player,
-        onSuccess: () -> Unit,
-    ) {
-        viewModelScope.launch {
-            try {
-                val isNewPlayer = player.id.isEmpty()
+    /** Saves the player and its captain flag. Returns whether it was saved. */
+    private suspend fun savePlayerDirectly(player: Player): Boolean {
+        return try {
+            val isNewPlayer = player.id.isEmpty()
 
-                crashReporter.log(
-                    "Saving player via wizard: ${player.displayName}, isNew: $isNewPlayer",
-                )
+            crashReporter.log(
+                "Saving player via wizard: ${player.displayName}, isNew: $isNewPlayer",
+            )
 
-                if (isNewPlayer) {
-                    addPlayerUseCase.invoke(player)
-
-                    analyticsTracker.logEvent(
-                        AnalyticsEvent.PLAYER_CREATED,
-                        mapOf(
-                            AnalyticsParam.PLAYER_NAME to player.displayName,
-                            AnalyticsParam.PLAYER_NUMBER to player.number.toString(),
-                            AnalyticsParam.WIZARD_TYPE to "player_wizard",
-                        ),
-                    )
-                } else {
-                    updatePlayerUseCase.invoke(player)
-
-                    analyticsTracker.logEvent(
-                        AnalyticsEvent.PLAYER_UPDATED,
-                        mapOf(
-                            AnalyticsParam.PLAYER_ID to player.id.toString(),
-                            AnalyticsParam.WIZARD_TYPE to "player_wizard",
-                        ),
-                    )
-                }
-
-                // Update captain status
-                if (player.isCaptain) {
-                    setPlayerAsCaptainUseCase(player.id)
-                } else {
-                    val currentCaptain = getCaptainPlayerUseCase.invoke()
-                    if (currentCaptain?.id == player.id) {
-                        removePlayerAsCaptainUseCase(player.id)
-                    }
-                }
+            if (isNewPlayer) {
+                addPlayerUseCase.invoke(player)
 
                 analyticsTracker.logEvent(
-                    AnalyticsEvent.WIZARD_STEP_COMPLETED,
+                    AnalyticsEvent.PLAYER_CREATED,
                     mapOf(
+                        AnalyticsParam.PLAYER_NAME to player.displayName,
+                        AnalyticsParam.PLAYER_NUMBER to player.number.toString(),
                         AnalyticsParam.WIZARD_TYPE to "player_wizard",
-                        AnalyticsParam.STEP_NUMBER to "final",
                     ),
                 )
+            } else {
+                updatePlayerUseCase.invoke(player)
 
-                onSuccess()
-            } catch (e: InvalidPlayerNumberException) {
-                // A teammate took the number after the data step was validated.
-                _numberError.value = e.error
-                _currentStep.value = PlayerWizardStep.PLAYER_DATA
-            } catch (e: Exception) {
-                crashReporter.recordException(e)
-                crashReporter.log("Error saving player in wizard: ${e.message}")
-                throw e
+                analyticsTracker.logEvent(
+                    AnalyticsEvent.PLAYER_UPDATED,
+                    mapOf(
+                        AnalyticsParam.PLAYER_ID to player.id.toString(),
+                        AnalyticsParam.WIZARD_TYPE to "player_wizard",
+                    ),
+                )
             }
+
+            // Update captain status
+            if (player.isCaptain) {
+                setPlayerAsCaptainUseCase(player.id)
+            } else {
+                val currentCaptain = getCaptainPlayerUseCase.invoke()
+                if (currentCaptain?.id == player.id) {
+                    removePlayerAsCaptainUseCase(player.id)
+                }
+            }
+
+            analyticsTracker.logEvent(
+                AnalyticsEvent.WIZARD_STEP_COMPLETED,
+                mapOf(
+                    AnalyticsParam.WIZARD_TYPE to "player_wizard",
+                    AnalyticsParam.STEP_NUMBER to "final",
+                ),
+            )
+
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: InvalidPlayerNumberException) {
+            // A teammate took the number after the data step was validated.
+            _numberError.value = e.error
+            _currentStep.value = PlayerWizardStep.PLAYER_DATA
+            false
+        } catch (e: Exception) {
+            crashReporter.recordException(e)
+            crashReporter.log("Error saving player in wizard: ${e.message}")
+            _saveFailed.value = true
+            false
         }
     }
 

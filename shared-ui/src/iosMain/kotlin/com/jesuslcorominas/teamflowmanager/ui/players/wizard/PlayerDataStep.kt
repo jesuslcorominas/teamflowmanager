@@ -66,6 +66,7 @@ actual fun PlayerDataStep(
     initialImageUri: String?,
     isImageUploadEnabled: Boolean,
     numberRuleError: PlayerNumberError?,
+    isValidatingNumber: Boolean,
     onNumberEdited: () -> Unit,
     onDataChanged: (String, String, String, Boolean, String?) -> Unit,
     onNext: () -> Unit,
@@ -232,7 +233,7 @@ actual fun PlayerDataStep(
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
-            Button(onClick = validateAndNext) { Text(stringResource(Res.string.next)) }
+            Button(onClick = validateAndNext, enabled = !isValidatingNumber) { Text(stringResource(Res.string.next)) }
         }
     }
 }

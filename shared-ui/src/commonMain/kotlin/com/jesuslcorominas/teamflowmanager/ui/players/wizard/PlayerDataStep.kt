@@ -13,6 +13,7 @@ expect fun PlayerDataStep(
     initialImageUri: String?,
     isImageUploadEnabled: Boolean,
     numberRuleError: PlayerNumberError?,
+    isValidatingNumber: Boolean,
     onNumberEdited: () -> Unit,
     onDataChanged: (String, String, String, Boolean, String?) -> Unit,
     onNext: () -> Unit,

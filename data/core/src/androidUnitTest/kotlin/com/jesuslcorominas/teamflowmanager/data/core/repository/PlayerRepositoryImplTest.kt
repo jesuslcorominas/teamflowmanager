@@ -70,6 +70,25 @@ class PlayerRepositoryImplTest {
         assertEquals(emptyList<Player>(), result)
     }
 
+    // --- getTeamPlayersFromServer ---
+
+    @Test
+    fun `givenServerPlayers_whenGetTeamPlayersFromServer_thenDelegatesToDataSource`() = runTest {
+        val players = listOf(createPlayer(id = "1"))
+        coEvery { playerDataSource.getTeamPlayersFromServer() } returns players
+
+        assertEquals(players, repository.getTeamPlayersFromServer())
+    }
+
+    @Test
+    fun `givenServerReadFails_whenGetTeamPlayersFromServer_thenPropagatesTheError`() = runTest {
+        coEvery { playerDataSource.getTeamPlayersFromServer() } throws IllegalStateException("offline")
+
+        val error = runCatching { repository.getTeamPlayersFromServer() }.exceptionOrNull()
+
+        assertEquals("offline", error?.message)
+    }
+
     // --- getPlayerById ---
 
     @Test

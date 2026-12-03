@@ -23,6 +23,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -367,6 +368,54 @@ class PlayerWizardViewModelTest {
     }
 
     @Test
+    fun `goToNextStep should report the check in progress and ignore repeated taps`() = runTest(testDispatcher) {
+        // Given
+        val pending = CompletableDeferred<PlayerNumberError?>()
+        coEvery { validatePlayerNumberUseCase("", 10) } coAnswers { pending.await() }
+        val viewModel = createViewModelForCreate()
+        viewModel.setPlayerData("John", "Doe", "10", false, null)
+
+        // When
+        viewModel.goToNextStep()
+        viewModel.goToNextStep()
+        advanceUntilIdle()
+
+        // Then
+        assertTrue(viewModel.isValidatingNumber.value)
+        assertEquals(PlayerWizardStep.PLAYER_DATA, viewModel.currentStep.value)
+
+        // When
+        pending.complete(null)
+        advanceUntilIdle()
+
+        // Then
+        assertFalse(viewModel.isValidatingNumber.value)
+        assertEquals(PlayerWizardStep.POSITIONS, viewModel.currentStep.value)
+        coVerify(exactly = 1) { validatePlayerNumberUseCase("", 10) }
+    }
+
+    @Test
+    fun `editing the number during the check drops the stale result`() = runTest(testDispatcher) {
+        // Given
+        val pending = CompletableDeferred<PlayerNumberError?>()
+        coEvery { validatePlayerNumberUseCase("", 7) } coAnswers { pending.await() }
+        val viewModel = createViewModelForCreate()
+        viewModel.setPlayerData("John", "Doe", "7", false, null)
+        viewModel.goToNextStep()
+        advanceUntilIdle()
+
+        // When
+        viewModel.clearNumberError()
+        pending.complete(PlayerNumberError.ALREADY_TAKEN)
+        advanceUntilIdle()
+
+        // Then
+        assertFalse(viewModel.isValidatingNumber.value)
+        assertNull(viewModel.numberError.value)
+        assertEquals(PlayerWizardStep.PLAYER_DATA, viewModel.currentStep.value)
+    }
+
+    @Test
     fun `goToPreviousStep should go back from POSITIONS to PLAYER_DATA`() = runTest(testDispatcher) {
         // Given
         val viewModel = createViewModelForCreate()
@@ -436,6 +485,80 @@ class PlayerWizardViewModelTest {
             assertFalse(saved)
             assertEquals(PlayerWizardStep.PLAYER_DATA, viewModel.currentStep.value)
             assertEquals(PlayerNumberError.ALREADY_TAKEN, viewModel.numberError.value)
+        }
+
+    @Test
+    fun `savePlayer should show a save error instead of crashing when saving fails`() =
+        runTest(testDispatcher) {
+            // Given
+            coEvery { getCaptainPlayerUseCase.invoke() } returns null
+            coEvery { addPlayerUseCase.invoke(any()) } throws IllegalStateException("offline")
+            val viewModel = createViewModelForCreate()
+            viewModel.setPlayerData("John", "Doe", "10", false, null)
+            var saved = false
+
+            // When
+            viewModel.savePlayer { saved = true }
+            advanceUntilIdle()
+
+            // Then
+            assertFalse(saved)
+            assertTrue(viewModel.saveFailed.value)
+
+            // When
+            viewModel.dismissSaveError()
+
+            // Then
+            assertFalse(viewModel.saveFailed.value)
+        }
+
+    @Test
+    fun `confirmCaptainChange should not move scheduled matches to a captain whose save was rejected`() =
+        runTest(testDispatcher) {
+            // Given
+            val existingCaptain = makePlayer(id = "2", isCaptain = true)
+            coEvery { getCaptainPlayerUseCase.invoke() } returns existingCaptain
+            coEvery { getScheduledMatchesUseCase.invoke() } returns listOf(mockk<Match>())
+            coEvery { addPlayerUseCase.invoke(any()) } throws
+                InvalidPlayerNumberException(PlayerNumberError.ALREADY_TAKEN)
+            val viewModel = createViewModelForCreate()
+            viewModel.setPlayerData("Alice", "Smith", "7", true, null)
+            viewModel.savePlayer { }
+            advanceUntilIdle()
+            var saved = false
+
+            // When
+            viewModel.confirmCaptainChange(keepInMatches = true) { saved = true }
+            advanceUntilIdle()
+
+            // Then
+            assertFalse(saved)
+            coVerify(exactly = 0) { updateScheduledMatchesCaptainUseCase.invoke(any()) }
+            coVerify(exactly = 0) { setPlayerAsCaptainUseCase.invoke(any()) }
+            assertEquals(PlayerNumberError.ALREADY_TAKEN, viewModel.numberError.value)
+            assertEquals(PlayerWizardStep.PLAYER_DATA, viewModel.currentStep.value)
+        }
+
+    @Test
+    fun `confirmCaptainChange should move scheduled matches once the captain is saved`() =
+        runTest(testDispatcher) {
+            // Given
+            val existingCaptain = makePlayer(id = "2", isCaptain = true)
+            coEvery { getCaptainPlayerUseCase.invoke() } returns existingCaptain
+            coEvery { getScheduledMatchesUseCase.invoke() } returns listOf(mockk<Match>())
+            val viewModel = createViewModelForCreate()
+            viewModel.setPlayerData("Alice", "Smith", "7", true, null)
+            viewModel.savePlayer { }
+            advanceUntilIdle()
+            var saved = false
+
+            // When
+            viewModel.confirmCaptainChange(keepInMatches = true) { saved = true }
+            advanceUntilIdle()
+
+            // Then
+            assertTrue(saved)
+            coVerify { updateScheduledMatchesCaptainUseCase.invoke("") }
         }
 
     @Test

@@ -14,6 +14,8 @@ internal class PlayerRepositoryImpl(
 
     override suspend fun getPlayerById(playerId: String): Player? = playerDataSource.getPlayerById(playerId)
 
+    override suspend fun getTeamPlayersFromServer(): List<Player> = playerDataSource.getTeamPlayersFromServer()
+
     override suspend fun getCaptainPlayer(): Player? = playerDataSource.getCaptainPlayer()
 
     override suspend fun addPlayer(player: Player): String {

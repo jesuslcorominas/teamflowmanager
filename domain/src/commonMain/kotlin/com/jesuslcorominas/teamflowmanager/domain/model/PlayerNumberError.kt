@@ -7,6 +7,9 @@ enum class PlayerNumberError {
 
     /** Another player of the same team already wears it. */
     ALREADY_TAKEN,
+
+    /** The team could not be read, so the number could not be checked. Nothing is saved. */
+    CHECK_FAILED,
 }
 
 object PlayerNumber {
