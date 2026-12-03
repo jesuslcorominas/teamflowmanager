@@ -5,15 +5,17 @@ import java.util.Date
 import java.util.Locale
 
 actual object DateFormatter {
-    private val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-    private val dateTimeFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+    // A new formatter per call picks up the current default time zone and locale.
+    private fun format(
+        pattern: String,
+        timestamp: Long,
+    ): String = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(timestamp))
 
-    actual fun formatDate(timestamp: Long): String = dateFormat.format(Date(timestamp))
+    actual fun formatDate(timestamp: Long): String = format("dd/MM/yyyy", timestamp)
 
-    actual fun formatTime(timestamp: Long): String = timeFormat.format(Date(timestamp))
+    actual fun formatTime(timestamp: Long): String = format("HH:mm", timestamp)
 
-    actual fun formatDateTime(timestamp: Long): String = dateTimeFormat.format(Date(timestamp))
+    actual fun formatDateTime(timestamp: Long): String = format("dd/MM/yyyy HH:mm", timestamp)
 
     actual fun formatTimeOfDay(timeOfDayMillis: Long): String {
         val hours = (timeOfDayMillis / (60 * 60 * 1000)) % 24

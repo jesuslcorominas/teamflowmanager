@@ -1,10 +1,64 @@
 package com.jesuslcorominas.teamflowmanager.data.remote.firestore
 
+import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchPeriod
+import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MatchFirestoreModelTest {
+    private val madrid = TimeZone.of("Europe/Madrid")
+
+    private fun millis(iso: String): Long = Instant.parse(iso).toEpochMilliseconds()
+
+    @Test
+    fun `toDomain converts a legacy dateTime without marker to the local instant`() {
+        // Document written before #510: 18:00 wall-clock stored as 18:00Z, no marker
+        val model = MatchFirestoreModel(dateTime = millis("2026-01-10T18:00:00Z"))
+
+        val match = model.toDomain(madrid)
+
+        assertEquals(millis("2026-01-10T17:00:00Z"), match.dateTime)
+    }
+
+    @Test
+    fun `toDomain converts a legacy dateTime in summer time`() {
+        val model = MatchFirestoreModel(dateTime = millis("2026-07-10T18:00:00Z"))
+
+        val match = model.toDomain(madrid)
+
+        assertEquals(millis("2026-07-10T16:00:00Z"), match.dateTime)
+    }
+
+    @Test
+    fun `toDomain keeps a dateTime marked as instant`() {
+        val model = MatchFirestoreModel(dateTime = millis("2026-01-10T17:00:00Z"), dateTimeIsInstant = true)
+
+        val match = model.toDomain(madrid)
+
+        assertEquals(millis("2026-01-10T17:00:00Z"), match.dateTime)
+    }
+
+    @Test
+    fun `toFirestoreModel always writes the instant marker and round-trips`() {
+        val match =
+            Match(
+                id = "1",
+                teamName = "Team",
+                opponent = "Rival",
+                location = "Pitch",
+                dateTime = millis("2026-01-10T17:00:00Z"),
+                periodType = PeriodType.HALF_TIME,
+            )
+
+        val model = match.toFirestoreModel()
+
+        assertTrue(model.dateTimeIsInstant)
+        assertEquals(match.dateTime, model.toDomain(madrid).dateTime)
+    }
 
     /**
      * Sentinel test for [MatchPeriod.toPeriodUpdateMap].

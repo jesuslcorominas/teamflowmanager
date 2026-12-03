@@ -1,9 +1,49 @@
 package com.jesuslcorominas.teamflowmanager.ui.util
 
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
+import java.util.TimeZone
 
 class DateFormatterTest {
+    private lateinit var originalTimeZone: TimeZone
+
+    @Before
+    fun setUp() {
+        originalTimeZone = TimeZone.getDefault()
+    }
+
+    @After
+    fun tearDown() {
+        TimeZone.setDefault(originalTimeZone)
+    }
+
+    @Test
+    fun `formatTime should show the instant in the default time zone`() {
+        // Given - 2026-01-10T17:00Z with the device in Madrid (UTC+1 in winter)
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Madrid"))
+        val instantMillis = 1768064400000L
+
+        // When
+        val result = DateFormatter.formatTime(instantMillis)
+
+        // Then
+        assertEquals("18:00", result)
+    }
+
+    @Test
+    fun `formatDateTime should show the instant in the default time zone`() {
+        // Given - 2026-07-10T16:00Z with the device in Madrid (UTC+2 in summer)
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Madrid"))
+        val instantMillis = 1783699200000L
+
+        // When
+        val result = DateFormatter.formatDateTime(instantMillis)
+
+        // Then
+        assertEquals("10/07/2026 18:00", result)
+    }
 
     @Test
     fun `formatTimeOfDay should format 00-00 correctly`() {

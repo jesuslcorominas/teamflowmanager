@@ -69,7 +69,7 @@ fun PendingMatchCard(
                     )
 
                     val date = match.dateTime?.let { DateFormatter.formatDate(it) } ?: ""
-                    val time = match.dateTime?.let { DateFormatter.formatTimeOfDay(it) } ?: ""
+                    val time = match.dateTime?.let { DateFormatter.formatTime(it) } ?: ""
                     val dateTime = listOf(date, time).filter { it.isNotEmpty() }.joinToString(" ")
 
                     if (dateTime.isNotEmpty()) {
