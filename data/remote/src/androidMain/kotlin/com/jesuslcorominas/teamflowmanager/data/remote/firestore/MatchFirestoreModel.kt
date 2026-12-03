@@ -5,6 +5,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchPeriod
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
 import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
+import kotlinx.datetime.TimeZone
 
 /**
  * Firestore model for Match document.
@@ -31,6 +32,9 @@ data class MatchFirestoreModel(
     val timeoutStartTimeMillis: Long = 0L,
     val periods: List<MatchPeriodFirestoreModel> = emptyList(),
     val lastCompletedOperationId: String? = null,
+    // False (or missing) in documents written before #510, whose dateTime is local wall-clock
+    // time encoded as UTC. See resolveMatchDateTime.
+    val dateTimeIsInstant: Boolean = false,
 ) {
     // No-arg constructor required by Firestore
     constructor() : this(
@@ -52,6 +56,7 @@ data class MatchFirestoreModel(
         timeoutStartTimeMillis = 0L,
         periods = emptyList(),
         lastCompletedOperationId = null,
+        dateTimeIsInstant = false,
     )
 }
 
@@ -73,7 +78,7 @@ data class MatchPeriodFirestoreModel(
     )
 }
 
-fun MatchFirestoreModel.toDomain(): Match {
+fun MatchFirestoreModel.toDomain(timeZone: TimeZone = TimeZone.currentSystemDefault()): Match {
     val periodType = PeriodType.fromNumberOfPeriods(numberOfPeriods)
     return Match(
         id = id,
@@ -81,7 +86,7 @@ fun MatchFirestoreModel.toDomain(): Match {
         teamName = teamName,
         opponent = opponent,
         location = location,
-        dateTime = dateTime,
+        dateTime = resolveMatchDateTime(dateTime, dateTimeIsInstant, timeZone),
         periodType = periodType,
         squadCallUpIds = squadCallUpIds,
         captainId = captainId,
@@ -133,6 +138,7 @@ fun Match.toFirestoreModel(): MatchFirestoreModel =
         timeoutStartTimeMillis = timeoutStartTimeMillis,
         periods = periods.map { it.toFirestoreModel() },
         lastCompletedOperationId = lastCompletedOperationId,
+        dateTimeIsInstant = true,
     )
 
 fun MatchPeriodFirestoreModel.toDomain(): MatchPeriod =
