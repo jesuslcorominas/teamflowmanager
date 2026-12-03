@@ -41,11 +41,13 @@ jobs:
         run: |
           FILES=$(gh api \
             "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" \
-            --paginate --jq '.[].filename')
+            --paginate --jq '.[].filename') || FILES=""
           echo "Changed files:"
           echo "$FILES"
 
-          # Sin lista de ficheros no se puede decidir: se asume que sí hace falta.
+          # Sin lista de ficheros no se puede decidir: se asume que sí hace falta. El
+          # `|| FILES=""` de arriba lleva aquí también los errores de `gh api` (rate
+          # limit, 5xx), que con `bash -e` matarían el paso antes de llegar a este punto.
           if [ -z "$FILES" ]; then
             echo "::warning::No se pudo listar los ficheros de la PR: se ejecutan todos los builds por precaución."
             echo "needs_android_release=true" >> $GITHUB_OUTPUT
@@ -171,6 +173,8 @@ jobs:
   # already cover or duplicate. Of everything `build` did, this is the part no other job
   # checks:
   #   - `lint`: Android lint for every module (ktlint is a different tool).
+  #   - `compileKotlinJvm`: the jvm() target of :domain, :usecase and :data:core (with
+  #     an `actual` in domain's jvmMain). No other job compiles it, and it takes seconds.
   #   - `:app:bundleProdRelease`: R8 minification, resource shrinking and signing, a
   #     classic source of release-only breakage. It is the same task release.yml
   #     publishes to Play, so a green check means the next release bundle builds.
@@ -213,13 +217,13 @@ jobs:
       - name: Grant gradlew permission
         run: chmod +x gradlew
 
-      - name: Run Android lint and release bundle
+      - name: Run Android lint, JVM target and release bundle
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/teamflow.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew lint :app:bundleProdRelease --no-daemon --stacktrace
+        run: ./gradlew lint compileKotlinJvm :app:bundleProdRelease --no-daemon --stacktrace
 
       - name: Upload build reports on failure
         if: failure()
@@ -379,21 +383,29 @@ jobs:
 
   ci-gate:
     name: CI Gate
-    needs: [lint, test-and-coverage, android-release, ios-build]
+    # `scope` is here so that its failure blocks the gate: otherwise both builds would be
+    # `skipped` and the gate would pass without compiling anything.
+    needs: [scope, lint, test-and-coverage, android-release, ios-build]
     if: always()
     runs-on: ubuntu-latest
 
     steps:
       - name: Check required jobs
         run: |
+          scope="${{ needs.scope.result }}"
           lint="${{ needs.lint.result }}"
           tests="${{ needs.test-and-coverage.result }}"
           release="${{ needs.android-release.result }}"
           ios="${{ needs.ios-build.result }}"
+          echo "scope: $scope"
           echo "lint: $lint"
           echo "test-and-coverage: $tests"
           echo "android-release: $release"
           echo "ios-build: $ios"
+          if [[ "$scope" != "success" ]]; then
+            echo "❌ Detect change scope did not succeed ($scope): the builds may have been skipped without reason"
+            exit 1
+          fi
           if [[ "$ios" == "failure" || "$ios" == "cancelled" ]]; then
             echo "❌ iOS build (simulator) failed"
             exit 1
