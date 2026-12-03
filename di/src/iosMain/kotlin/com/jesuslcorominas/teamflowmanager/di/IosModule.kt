@@ -219,6 +219,7 @@ val iosModule =
                 setPlayerAsCaptainUseCase = get(),
                 removePlayerAsCaptainUseCase = get(),
                 getScheduledMatchesUseCase = get(),
+                validatePlayerNumberUseCase = get(),
                 analyticsTracker = get(),
                 crashReporter = get(),
                 featureFlags = get(),

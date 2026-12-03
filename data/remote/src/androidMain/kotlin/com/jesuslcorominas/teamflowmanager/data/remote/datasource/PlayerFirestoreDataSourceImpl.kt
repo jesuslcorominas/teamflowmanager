@@ -3,6 +3,7 @@ package com.jesuslcorominas.teamflowmanager.data.remote.datasource
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ImageStorageDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.PlayerDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.PlayerFirestoreModel
@@ -124,6 +125,27 @@ class PlayerFirestoreDataSourceImpl(
         } catch (_: Exception) {
             null
         }
+    }
+
+    override suspend fun getTeamPlayersFromServer(): List<Player> {
+        val currentUserId = firebaseAuth.currentUser?.uid ?: throw IllegalStateException("No signed-in user")
+        val teamDocId =
+            firestore.collection(TEAMS_COLLECTION)
+                .whereEqualTo("assignedCoachId", currentUserId)
+                .limit(1)
+                .get(Source.SERVER)
+                .await()
+                .documents
+                .firstOrNull()
+                ?.id
+                ?: throw IllegalStateException("Team must exist to read its players")
+        return firestore.collection(PLAYERS_COLLECTION)
+            .whereEqualTo("teamId", teamDocId)
+            .get(Source.SERVER)
+            .await()
+            .documents
+            .mapNotNull { documentToPlayer(it) }
+            .filter { !it.deleted }
     }
 
     override suspend fun getCaptainPlayer(): Player? {

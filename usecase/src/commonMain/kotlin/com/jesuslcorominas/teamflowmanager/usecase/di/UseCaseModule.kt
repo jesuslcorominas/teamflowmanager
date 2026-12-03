@@ -102,6 +102,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdatePlayerUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdateScheduledMatchesCaptainUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdateTeamNotificationPreferenceUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdateTeamUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.ValidatePlayerNumberUseCase
 import com.jesuslcorominas.teamflowmanager.usecase.AcceptTeamInvitationUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.AddPendingSubstitutionUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.AddPlayerUseCaseImpl
@@ -204,6 +205,7 @@ import com.jesuslcorominas.teamflowmanager.usecase.UpdatePlayerUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.UpdateScheduledMatchesCaptainUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.UpdateTeamNotificationPreferenceUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.UpdateTeamUseCaseImpl
+import com.jesuslcorominas.teamflowmanager.usecase.ValidatePlayerNumberUseCaseImpl
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -216,6 +218,7 @@ internal val useCaseInternalModule =
         singleOf(::AddPlayerUseCaseImpl) bind AddPlayerUseCase::class
         singleOf(::DeletePlayerUseCaseImpl) bind DeletePlayerUseCase::class
         singleOf(::UpdatePlayerUseCaseImpl) bind UpdatePlayerUseCase::class
+        singleOf(::ValidatePlayerNumberUseCaseImpl) bind ValidatePlayerNumberUseCase::class
 
         singleOf(::GetTeamUseCaseImpl) bind GetTeamUseCase::class
         singleOf(::GetTeamsByClubUseCaseImpl) bind GetTeamsByClubUseCase::class

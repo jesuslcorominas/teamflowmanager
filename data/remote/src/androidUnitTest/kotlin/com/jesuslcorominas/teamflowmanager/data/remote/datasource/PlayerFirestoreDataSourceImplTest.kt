@@ -14,6 +14,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ImageStorageDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.PlayerFirestoreModel
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
@@ -92,6 +93,89 @@ class PlayerFirestoreDataSourceImplTest {
         every { teamQuery.get() } returns teamTask
         coEvery { teamTask.await() } returns teamSnapshot
         every { teamSnapshot.documents } returns emptyList()
+    }
+
+    // --- getTeamPlayersFromServer ---
+
+    private fun setupServerTeam(teamDocs: List<DocumentSnapshot>): Query {
+        mockkStatic("kotlinx.coroutines.tasks.TasksKt")
+        every { mockAuth.currentUser } returns mockUser
+        every { mockUser.uid } returns "user-123"
+        val teamsCollection = mockk<CollectionReference>()
+        val teamQuery = mockk<Query>()
+        val teamSnapshot = mockk<QuerySnapshot>()
+        every { mockFirestore.collection("teams") } returns teamsCollection
+        every { teamsCollection.whereEqualTo("assignedCoachId", "user-123") } returns teamQuery
+        every { teamQuery.limit(1) } returns teamQuery
+        val teamTask = mockk<Task<QuerySnapshot>>()
+        every { teamQuery.get(Source.SERVER) } returns teamTask
+        coEvery { teamTask.await() } returns teamSnapshot
+        every { teamSnapshot.documents } returns teamDocs
+        return teamQuery
+    }
+
+    private fun serverTeamDoc(): DocumentSnapshot =
+        mockk<DocumentSnapshot>().also { every { it.id } returns "team-doc-id" }
+
+    @Test
+    fun `givenNoAuthenticatedUser_whenGetTeamPlayersFromServer_thenThrows`() = runTest {
+        every { mockAuth.currentUser } returns null
+
+        val error = runCatching { dataSource.getTeamPlayersFromServer() }.exceptionOrNull()
+
+        assertTrue(error is IllegalStateException)
+    }
+
+    @Test
+    fun `givenNoTeam_whenGetTeamPlayersFromServer_thenThrows`() = runTest {
+        setupServerTeam(emptyList())
+
+        val error = runCatching { dataSource.getTeamPlayersFromServer() }.exceptionOrNull()
+
+        assertTrue(error is IllegalStateException)
+    }
+
+    @Test
+    fun `givenServerReadFails_whenGetTeamPlayersFromServer_thenThrows`() = runTest {
+        setupServerTeam(listOf(serverTeamDoc()))
+        val playersCollection = mockk<CollectionReference>()
+        val playerQuery = mockk<Query>()
+        val playerTask = mockk<Task<QuerySnapshot>>()
+        every { mockFirestore.collection("players") } returns playersCollection
+        every { playersCollection.whereEqualTo("teamId", "team-doc-id") } returns playerQuery
+        every { playerQuery.get(Source.SERVER) } returns playerTask
+        coEvery { playerTask.await() } throws IllegalStateException("offline")
+
+        val error = runCatching { dataSource.getTeamPlayersFromServer() }.exceptionOrNull()
+
+        assertTrue(error is IllegalStateException)
+    }
+
+    @Test
+    fun `givenTeamPlayers_whenGetTeamPlayersFromServer_thenReturnsActivePlayersOnly`() = runTest {
+        setupServerTeam(listOf(serverTeamDoc()))
+        val playersCollection = mockk<CollectionReference>()
+        val playerQuery = mockk<Query>()
+        val playerTask = mockk<Task<QuerySnapshot>>()
+        val playerSnapshot = mockk<QuerySnapshot>()
+        every { mockFirestore.collection("players") } returns playersCollection
+        every { playersCollection.whereEqualTo("teamId", "team-doc-id") } returns playerQuery
+        every { playerQuery.get(Source.SERVER) } returns playerTask
+        coEvery { playerTask.await() } returns playerSnapshot
+        val active = mockk<DocumentSnapshot>()
+        every { active.id } returns "active"
+        every { active.toObject(PlayerFirestoreModel::class.java) } returns
+            PlayerFirestoreModel(id = "active", teamId = "team-doc-id", firstName = "John", number = 7, deleted = false)
+        val deleted = mockk<DocumentSnapshot>()
+        every { deleted.id } returns "deleted"
+        every { deleted.toObject(PlayerFirestoreModel::class.java) } returns
+            PlayerFirestoreModel(id = "deleted", teamId = "team-doc-id", firstName = "Old", number = 7, deleted = true)
+        every { playerSnapshot.documents } returns listOf(active, deleted)
+
+        val result = dataSource.getTeamPlayersFromServer()
+
+        assertEquals(listOf("active"), result.map { it.id })
+        assertEquals(7, result.single().number)
     }
 
     @Test

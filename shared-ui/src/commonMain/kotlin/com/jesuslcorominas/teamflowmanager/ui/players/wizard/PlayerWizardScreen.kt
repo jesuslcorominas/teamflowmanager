@@ -28,8 +28,11 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import teamflowmanager.shared_ui.generated.resources.Res
 import teamflowmanager.shared_ui.generated.resources.cancel
+import teamflowmanager.shared_ui.generated.resources.close
 import teamflowmanager.shared_ui.generated.resources.discard
 import teamflowmanager.shared_ui.generated.resources.discard_message
+import teamflowmanager.shared_ui.generated.resources.save_error_message
+import teamflowmanager.shared_ui.generated.resources.save_error_title
 import teamflowmanager.shared_ui.generated.resources.unsaved_changes_title
 
 @Composable
@@ -45,6 +48,9 @@ fun PlayerWizardScreen(
     val currentStep by wizardViewModel.currentStep.collectAsState()
     val captainConfirmationState by wizardViewModel.captainConfirmationState.collectAsState()
     val showExitDialog by wizardViewModel.showExitDialog.collectAsState()
+    val numberError by wizardViewModel.numberError.collectAsState()
+    val isValidatingNumber by wizardViewModel.isValidatingNumber.collectAsState()
+    val saveFailed by wizardViewModel.saveFailed.collectAsState()
 
     // Reset to first step on every entry — on iOS the ViewModel is cached in the root
     // ViewModelStore (no NavBackStackEntry lifecycle), so _currentStep can retain
@@ -85,6 +91,9 @@ fun PlayerWizardScreen(
                                     initialIsCaptain = wizardViewModel.getIsCaptain(),
                                     initialImageUri = wizardViewModel.getImageUri(),
                                     isImageUploadEnabled = PLAYER_PHOTO_ENABLED && wizardViewModel.isImageUploadEnabled,
+                                    numberRuleError = numberError,
+                                    isValidatingNumber = isValidatingNumber,
+                                    onNumberEdited = { wizardViewModel.clearNumberError() },
                                     onDataChanged = { firstName, lastName, number, isCaptain, imageUri ->
                                         wizardViewModel.setPlayerData(firstName, lastName, number, isCaptain, imageUri)
                                     },
@@ -147,6 +156,16 @@ fun PlayerWizardScreen(
                 }
             }
         }
+    }
+
+    if (saveFailed) {
+        AppAlertDialog(
+            title = stringResource(Res.string.save_error_title),
+            message = stringResource(Res.string.save_error_message),
+            confirmText = stringResource(Res.string.close),
+            onConfirm = { wizardViewModel.dismissSaveError() },
+            onDismiss = { wizardViewModel.dismissSaveError() },
+        )
     }
 
     if (showExitDialog) {

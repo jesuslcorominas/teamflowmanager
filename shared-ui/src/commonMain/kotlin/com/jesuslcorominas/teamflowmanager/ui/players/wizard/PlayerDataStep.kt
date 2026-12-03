@@ -2,6 +2,7 @@ package com.jesuslcorominas.teamflowmanager.ui.players.wizard
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.jesuslcorominas.teamflowmanager.domain.model.PlayerNumberError
 
 @Composable
 expect fun PlayerDataStep(
@@ -11,6 +12,9 @@ expect fun PlayerDataStep(
     initialIsCaptain: Boolean,
     initialImageUri: String?,
     isImageUploadEnabled: Boolean,
+    numberRuleError: PlayerNumberError?,
+    isValidatingNumber: Boolean,
+    onNumberEdited: () -> Unit,
     onDataChanged: (String, String, String, Boolean, String?) -> Unit,
     onNext: () -> Unit,
     onCancel: () -> Unit,

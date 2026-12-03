@@ -8,6 +8,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import dev.gitlive.firebase.auth.FirebaseAuth
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.FirebaseFirestoreException
+import dev.gitlive.firebase.firestore.Source
 import dev.gitlive.firebase.firestore.where
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -108,6 +109,31 @@ class PlayerFirestoreDataSourceImpl(
         } catch (_: Exception) {
             null
         }
+    }
+
+    override suspend fun getTeamPlayersFromServer(): List<Player> {
+        val currentUserId = firebaseAuth.currentUser?.uid ?: throw IllegalStateException("No signed-in user")
+        val teamDocId =
+            firestore.collection(TEAMS_COLLECTION)
+                .where { "assignedCoachId" equalTo currentUserId }
+                .limit(1)
+                .get(Source.SERVER)
+                .documents
+                .firstOrNull()
+                ?.id
+                ?: throw IllegalStateException("Team must exist to read its players")
+        return firestore.collection(PLAYERS_COLLECTION)
+            .where { "teamId" equalTo teamDocId }
+            .where { "deleted" equalTo false }
+            .get(Source.SERVER)
+            .documents
+            .mapNotNull { doc ->
+                try {
+                    doc.data<PlayerFirestoreModel>().copy(id = doc.id, teamId = teamDocId).toDomain()
+                } catch (_: Exception) {
+                    null
+                }
+            }
     }
 
     override suspend fun getCaptainPlayer(): Player? {

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.jesuslcorominas.teamflowmanager.domain.model.PlayerNumberError
 import com.jesuslcorominas.teamflowmanager.ui.components.form.AppTextField
 import com.jesuslcorominas.teamflowmanager.ui.theme.TFMSpacing
 import org.jetbrains.compose.resources.stringResource
@@ -64,6 +65,9 @@ actual fun PlayerDataStep(
     initialIsCaptain: Boolean,
     initialImageUri: String?,
     isImageUploadEnabled: Boolean,
+    numberRuleError: PlayerNumberError?,
+    isValidatingNumber: Boolean,
+    onNumberEdited: () -> Unit,
     onDataChanged: (String, String, String, Boolean, String?) -> Unit,
     onNext: () -> Unit,
     onCancel: () -> Unit,
@@ -81,6 +85,9 @@ actual fun PlayerDataStep(
 
     val firstNameRequired = stringResource(Res.string.first_name_required)
     val numberRequired = stringResource(Res.string.number_required)
+    // The range and duplicate rules are checked by the ViewModel; only "required" stays local.
+    val numberRuleMessage = numberRuleError?.let { stringResource(it.message) }
+    val shownNumberError = numberError ?: numberRuleMessage
 
     val validateAndNext = {
         firstName = firstName.trim()
@@ -196,16 +203,17 @@ actual fun PlayerDataStep(
                 value = number,
                 onValueChange = {
                         newValue ->
-                    if (newValue.all { it.isDigit() }) {
+                    if (isAcceptedPlayerNumberInput(newValue)) {
                         number = newValue
                         numberError = null
+                        onNumberEdited()
                     }
                 },
                 label = { Text(stringResource(Res.string.number)) },
-                isError = numberError != null,
+                isError = shownNumberError != null,
                 supportingText =
-                    if (numberError != null) {
-                        { Text(numberError!!) }
+                    if (shownNumberError != null) {
+                        { Text(shownNumberError) }
                     } else {
                         null
                     },
@@ -225,7 +233,7 @@ actual fun PlayerDataStep(
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
-            Button(onClick = validateAndNext) { Text(stringResource(Res.string.next)) }
+            Button(onClick = validateAndNext, enabled = !isValidatingNumber) { Text(stringResource(Res.string.next)) }
         }
     }
 }

@@ -104,6 +104,9 @@
     <string name="last_name">Last Name (optional)</string>
     <string name="number">Number</string>
     <string name="number_required">Number is required</string>
+    <string name="number_out_of_range">Number must be between 1 and 99</string>
+    <string name="number_already_taken">Another player already has this number</string>
+    <string name="number_check_failed">The number could not be checked. Check your connection and try again.</string>
     <string name="is_captain">Team Captain</string>
     <string name="team_captain">Captain</string>
     <string name="captain_confirm_title">Change Team Captain?</string>
