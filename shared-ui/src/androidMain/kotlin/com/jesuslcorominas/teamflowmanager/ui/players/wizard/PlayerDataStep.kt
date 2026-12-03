@@ -276,14 +276,20 @@ actual fun PlayerDataStep(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(
                 onClick = {
-                    // These edits only reach the ViewModel on "Next", so tell it here whether there is anything to lose (#511).
-                    val hasPendingChanges =
-                        firstName != initialFirstName ||
-                            lastName != initialLastName ||
-                            number != initialNumber ||
-                            isCaptain != initialIsCaptain ||
-                            imageUri != initialImageUri
-                    onCancel(hasPendingChanges)
+                    onCancel(
+                        hasPendingPlayerDataChanges(
+                            firstName = firstName,
+                            lastName = lastName,
+                            number = number,
+                            isCaptain = isCaptain,
+                            initialFirstName = initialFirstName,
+                            initialLastName = initialLastName,
+                            initialNumber = initialNumber,
+                            initialIsCaptain = initialIsCaptain,
+                            imageUri = imageUri,
+                            initialImageUri = initialImageUri,
+                        ),
+                    )
                 },
             ) { Text(stringResource(Res.string.cancel)) }
             Button(onClick = validateAndNext, enabled = !isValidatingNumber) { Text(stringResource(Res.string.next)) }

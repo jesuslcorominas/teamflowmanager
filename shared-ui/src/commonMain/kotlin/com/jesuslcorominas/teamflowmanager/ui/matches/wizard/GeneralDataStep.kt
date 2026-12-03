@@ -343,15 +343,22 @@ fun GeneralDataStep(
         ) {
             Button(
                 onClick = {
-                    // These edits only reach the ViewModel on "Next", so tell it here whether
-                    // there is anything to lose (#511). Defaults count as untouched.
-                    val hasPendingChanges =
-                        opponent != initialOpponent ||
-                            location != initialLocation ||
-                            selectedDateMillis != (initialDate ?: defaultDateMillis) ||
-                            selectedTimeMillis != (initialTime ?: defaultTimeMillis) ||
-                            numberOfPeriods != initialNumberOfPeriods
-                    onCancel(hasPendingChanges)
+                    onCancel(
+                        hasPendingGeneralDataChanges(
+                            opponent = opponent,
+                            location = location,
+                            dateMillis = selectedDateMillis,
+                            timeMillis = selectedTimeMillis,
+                            numberOfPeriods = numberOfPeriods,
+                            initialOpponent = initialOpponent,
+                            initialLocation = initialLocation,
+                            initialDate = initialDate,
+                            initialTime = initialTime,
+                            initialNumberOfPeriods = initialNumberOfPeriods,
+                            defaultDateMillis = defaultDateMillis,
+                            defaultTimeMillis = defaultTimeMillis,
+                        ),
+                    )
                 },
                 modifier = Modifier.weight(1f),
             ) {
