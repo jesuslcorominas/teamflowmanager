@@ -16,7 +16,6 @@ fun PlayerList(
     modifier: Modifier = Modifier,
     paddingValues: PaddingValues = PaddingValues(TFMSpacing.spacing04),
     captainId: String? = null,
-    showCaptainBadge: Boolean = false,
     showGoalKeeperBadge: Boolean = false,
     players: List<Player>,
     showPositions: Boolean = true,
@@ -35,12 +34,7 @@ fun PlayerList(
             PlayerItem(
                 player = player,
                 isSelected = player.id in selectedPlayerIds,
-                showCaptainBadge =
-                    if (showCaptainBadge) {
-                        if (captainId != null) player.id == captainId else player.isCaptain
-                    } else {
-                        false
-                    },
+                showCaptainBadge = if (captainId != null) player.id == captainId else player.isCaptain,
                 showGoalkeeperBadge = showGoalKeeperBadge && player.positions.any { it == Position.Goalkeeper },
                 showPositions = showPositions,
                 onEditClick = onEditClick?.let { { onEditClick(player) } },
