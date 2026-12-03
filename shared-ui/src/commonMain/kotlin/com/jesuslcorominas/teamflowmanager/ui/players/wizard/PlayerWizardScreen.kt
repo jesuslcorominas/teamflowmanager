@@ -98,7 +98,7 @@ fun PlayerWizardScreen(
                                         wizardViewModel.setPlayerData(firstName, lastName, number, isCaptain, imageUri)
                                     },
                                     onNext = { wizardViewModel.goToNextStep() },
-                                    onCancel = { wizardViewModel.requestBack(onNavigateBack) },
+                                    onCancel = { hasPendingChanges -> wizardViewModel.requestBack(onNavigateBack, hasPendingChanges) },
                                     modifier =
                                         Modifier
                                             .weight(1f)

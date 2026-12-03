@@ -17,6 +17,6 @@ expect fun PlayerDataStep(
     onNumberEdited: () -> Unit,
     onDataChanged: (String, String, String, Boolean, String?) -> Unit,
     onNext: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: (hasPendingChanges: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 )

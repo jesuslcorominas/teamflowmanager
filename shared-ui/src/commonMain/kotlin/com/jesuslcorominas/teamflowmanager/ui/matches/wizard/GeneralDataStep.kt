@@ -87,7 +87,7 @@ fun GeneralDataStep(
     initialNumberOfPeriods: Int,
     onDataChanged: (String, String, Long?, Long?, Int) -> Unit,
     onNext: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: (hasPendingChanges: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     homeGround: String? = null,
     periodTypeSelectable: Boolean = true,
@@ -342,7 +342,24 @@ fun GeneralDataStep(
             horizontalArrangement = Arrangement.spacedBy(TFMSpacing.spacing02),
         ) {
             Button(
-                onClick = onCancel,
+                onClick = {
+                    onCancel(
+                        hasPendingGeneralDataChanges(
+                            opponent = opponent,
+                            location = location,
+                            dateMillis = selectedDateMillis,
+                            timeMillis = selectedTimeMillis,
+                            numberOfPeriods = numberOfPeriods,
+                            initialOpponent = initialOpponent,
+                            initialLocation = initialLocation,
+                            initialDate = initialDate,
+                            initialTime = initialTime,
+                            initialNumberOfPeriods = initialNumberOfPeriods,
+                            defaultDateMillis = defaultDateMillis,
+                            defaultTimeMillis = defaultTimeMillis,
+                        ),
+                    )
+                },
                 modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(Res.string.cancel))

@@ -183,7 +183,20 @@ class PlayerWizardViewModel(
     }
 
     fun requestBack(onNavigateBack: () -> Unit) {
-        if (hasUnsavedChanges()) {
+        requestBack(onNavigateBack, hasPendingStepChanges = false)
+    }
+
+    /**
+     * Asks to leave the wizard, warning first when there are unsaved changes.
+     *
+     * [hasPendingStepChanges] covers edits the first step still keeps in its own state: they
+     * only reach this ViewModel on "Next", so cancelling from that step reports them here (#511).
+     */
+    fun requestBack(
+        onNavigateBack: () -> Unit,
+        hasPendingStepChanges: Boolean,
+    ) {
+        if (hasPendingStepChanges || hasUnsavedChanges()) {
             _showExitDialog.value = true
         } else {
             onNavigateBack()

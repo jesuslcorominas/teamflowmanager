@@ -87,7 +87,7 @@ actual fun PlayerDataStep(
     onNumberEdited: () -> Unit,
     onDataChanged: (String, String, String, Boolean, String?) -> Unit,
     onNext: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: (hasPendingChanges: Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -274,7 +274,24 @@ actual fun PlayerDataStep(
         Spacer(modifier = Modifier.weight(1f))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
+            OutlinedButton(
+                onClick = {
+                    onCancel(
+                        hasPendingPlayerDataChanges(
+                            firstName = firstName,
+                            lastName = lastName,
+                            number = number,
+                            isCaptain = isCaptain,
+                            initialFirstName = initialFirstName,
+                            initialLastName = initialLastName,
+                            initialNumber = initialNumber,
+                            initialIsCaptain = initialIsCaptain,
+                            imageUri = imageUri,
+                            initialImageUri = initialImageUri,
+                        ),
+                    )
+                },
+            ) { Text(stringResource(Res.string.cancel)) }
             Button(onClick = validateAndNext, enabled = !isValidatingNumber) { Text(stringResource(Res.string.next)) }
         }
     }

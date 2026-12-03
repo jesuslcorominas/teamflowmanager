@@ -1342,4 +1342,61 @@ class MatchCreationWizardViewModelTest {
         assertEquals(2, viewModel.getNumberOfPeriods())
         assertFalse(viewModel.hasUnsavedChanges())
     }
+
+    // ── requestBack with pending first-step changes (#511) ──────────────────
+
+    @Test
+    fun `requestBack with pending step changes shows exit dialog in create mode`() = runTest(testDispatcher) {
+        // Given
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        var navigatedBack = false
+
+        // When
+        viewModel.requestBack(onNavigateBack = { navigatedBack = true }, hasPendingStepChanges = true)
+
+        // Then
+        assertFalse(navigatedBack)
+        assertTrue(viewModel.showExitDialog.value)
+    }
+
+    @Test
+    fun `requestBack with pending step changes shows exit dialog in edit mode`() = runTest(testDispatcher) {
+        // Given
+        val matchId = "42"
+        val existingMatch = Match(
+            id = matchId,
+            teamName = "Team",
+            opponent = "Opponent",
+            location = "Stadium",
+            periodType = PeriodType.HALF_TIME,
+            captainId = "1",
+        )
+        coEvery { getMatchByIdUseCase.invoke(matchId) } returns flowOf(existingMatch)
+        viewModel = createViewModel(matchId)
+        advanceUntilIdle()
+        var navigatedBack = false
+
+        // When
+        viewModel.requestBack(onNavigateBack = { navigatedBack = true }, hasPendingStepChanges = true)
+
+        // Then
+        assertFalse(navigatedBack)
+        assertTrue(viewModel.showExitDialog.value)
+    }
+
+    @Test
+    fun `requestBack without pending step changes navigates back when nothing changed`() = runTest(testDispatcher) {
+        // Given
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        var navigatedBack = false
+
+        // When
+        viewModel.requestBack(onNavigateBack = { navigatedBack = true }, hasPendingStepChanges = false)
+
+        // Then
+        assertTrue(navigatedBack)
+        assertFalse(viewModel.showExitDialog.value)
+    }
 }

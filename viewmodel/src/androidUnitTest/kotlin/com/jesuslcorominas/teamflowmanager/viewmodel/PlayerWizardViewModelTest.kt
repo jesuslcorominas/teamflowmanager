@@ -255,6 +255,52 @@ class PlayerWizardViewModelTest {
     }
 
     @Test
+    fun `requestBack with pending step changes shows exit dialog in create mode`() {
+        // Given
+        val viewModel = createViewModelForCreate()
+        var navigatedBack = false
+
+        // When
+        viewModel.requestBack(onNavigateBack = { navigatedBack = true }, hasPendingStepChanges = true)
+
+        // Then
+        assertFalse(navigatedBack)
+        assertTrue(viewModel.showExitDialog.value)
+    }
+
+    @Test
+    fun `requestBack with pending step changes shows exit dialog in edit mode`() = runTest(testDispatcher) {
+        // Given
+        coEvery { getPlayerByIdUseCase.invoke("5") } returns makePlayer(id = "5")
+        val viewModel = createViewModelForEdit("5")
+        advanceUntilIdle()
+        var navigatedBack = false
+
+        // When
+        viewModel.requestBack(onNavigateBack = { navigatedBack = true }, hasPendingStepChanges = true)
+
+        // Then
+        assertFalse(navigatedBack)
+        assertTrue(viewModel.showExitDialog.value)
+    }
+
+    @Test
+    fun `requestBack without pending step changes navigates back when nothing changed`() = runTest(testDispatcher) {
+        // Given
+        coEvery { getPlayerByIdUseCase.invoke("5") } returns makePlayer(id = "5")
+        val viewModel = createViewModelForEdit("5")
+        advanceUntilIdle()
+        var navigatedBack = false
+
+        // When
+        viewModel.requestBack(onNavigateBack = { navigatedBack = true }, hasPendingStepChanges = false)
+
+        // Then
+        assertTrue(navigatedBack)
+        assertFalse(viewModel.showExitDialog.value)
+    }
+
+    @Test
     fun `dismissExitDialog should hide the dialog`() {
         // Given
         val viewModel = createViewModelForCreate()

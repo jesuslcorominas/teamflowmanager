@@ -101,7 +101,7 @@ fun MatchCreationWizardScreen(
                                     periodTypeSelectable = wizardViewModel.isPeriodTypeSelectable(),
                                     periodDurationMinutes = wizardViewModel.getPeriodDurationMinutes(),
                                     onNext = { wizardViewModel.goToNextStep() },
-                                    onCancel = { wizardViewModel.requestBack(onNavigateBack) },
+                                    onCancel = { hasPendingChanges -> wizardViewModel.requestBack(onNavigateBack, hasPendingChanges) },
                                     modifier =
                                         Modifier
                                             .weight(1f)
