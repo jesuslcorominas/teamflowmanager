@@ -48,7 +48,6 @@ fun PlayersScreen(
                             start = TFMSpacing.spacing04,
                             end = TFMSpacing.spacing04,
                         ),
-                    showCaptainBadge = true,
                     players = state.players.sortedBy { it.number },
                     onEditClick = { player -> onNavigateToEditPlayer(player.id) },
                     onDeleteClick = { player -> viewModel.showDeleteConfirmation(player) },

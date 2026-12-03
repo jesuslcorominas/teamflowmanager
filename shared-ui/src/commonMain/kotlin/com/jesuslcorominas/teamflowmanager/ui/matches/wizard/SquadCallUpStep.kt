@@ -126,7 +126,6 @@ fun SquadCallUpStep(
             paddingValues = PaddingValues(TFMSpacing.spacing02),
             players = players.sortedBy { it.number },
             showPositions = false,
-            showCaptainBadge = true,
             showGoalKeeperBadge = true,
             selectedPlayerIds = currentSelection,
             onMultiSelectionChange = { player, isSelected ->

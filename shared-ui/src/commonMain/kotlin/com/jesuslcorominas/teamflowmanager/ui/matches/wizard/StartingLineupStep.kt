@@ -95,7 +95,6 @@ fun StartingLineupStep(
             selectedPlayerIds = currentSelection,
             showPositions = false,
             captainId = captainId,
-            showCaptainBadge = true,
             showGoalKeeperBadge = true,
             paddingValues = PaddingValues(TFMSpacing.spacing02),
             onMultiSelectionChange = { player, isSelected ->
