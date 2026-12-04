@@ -131,9 +131,12 @@ fun Navigation(
         composable(Route.CreateClub.createRoute()) {
             CreateClubScreen(
                 onClubCreated = {
-                    navController.navigate(Route.Team.createRoute(Route.Team.MODE_CREATE)) {
+                    // The club's team list goes under the team creation, so going back has
+                    // somewhere to go: alone in the stack, popping it left nothing (#558).
+                    navController.navigate(Route.TeamList.createRoute()) {
                         popUpTo(Route.ClubSelection.createRoute()) { inclusive = true }
                     }
+                    navController.navigate(Route.Team.createRoute(Route.Team.MODE_CREATE))
                 },
             )
         }
@@ -170,6 +173,8 @@ fun Navigation(
                 onNavigateToTeamList = {
                     navController.navigate(Route.TeamList.createRoute()) {
                         popUpTo(Route.Team.createRoute(Route.Team.MODE_CREATE)) { inclusive = true }
+                        // The team list is usually right below: reuse it instead of stacking a copy.
+                        launchSingleTop = true
                     }
                 },
             )
