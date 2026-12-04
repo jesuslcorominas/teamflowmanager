@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.DateRange
@@ -146,196 +148,205 @@ fun GeneralDataStep(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(TFMSpacing.spacing03),
     ) {
-        Text(
-            text = stringResource(Res.string.wizard_step_general_data),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-        )
-
-        Spacer(modifier = Modifier.height(TFMSpacing.spacing02))
-
-        AppTextField(
-            modifier = Modifier.fillMaxWidth(),
-            value = opponent,
-            onValueChange = {
-                opponent = it
-                opponentError = null
-            },
-            label = { Text(stringResource(Res.string.opponent)) },
-            isError = opponentError != null,
-            supportingText =
-                if (opponentError != null) {
-                    { Text(opponentError!!) }
-                } else {
-                    null
-                },
-            keyboardOptions =
-                KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Words,
-                ),
-            keyboardActions =
-                KeyboardActions(onNext = {
-                    focusManager.moveFocus(FocusDirection.Down)
-                }),
-        )
-
-        AppTextField(
-            modifier = Modifier.fillMaxWidth(),
-            value = location,
-            onValueChange = {
-                location = it
-                locationError = null
-            },
-            label = { Text(stringResource(Res.string.location)) },
-            isError = locationError != null,
-            supportingText =
-                if (locationError != null) {
-                    { Text(locationError!!) }
-                } else {
-                    null
-                },
-            keyboardOptions =
-                KeyboardOptions(
-                    imeAction = ImeAction.Done,
-                    capitalization = KeyboardCapitalization.Words,
-                ),
-            keyboardActions = KeyboardActions(onNext = { focusManager.clearFocus() }),
-        )
-
-        if (homeGround != null) {
-            SuggestionChip(
-                onClick = {
-                    location = homeGround
-                    locationError = null
-                    focusManager.clearFocus()
-                },
-                label = { Text(homeGround) },
-            )
-        }
-
-        // Date Picker
-        OutlinedTextField(
-            value = formattedDate,
-            onValueChange = {},
-            label = { Text(stringResource(Res.string.match_date)) },
-            readOnly = true,
-            isError = dateError != null,
-            supportingText =
-                if (dateError != null) {
-                    { Text(dateError!!) }
-                } else {
-                    null
-                },
-            trailingIcon = {
-                IconButton(onClick = { showDatePicker = true }) {
-                    Icon(Icons.Default.DateRange, contentDescription = null)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            interactionSource =
-                remember { MutableInteractionSource() }
-                    .also { interactionSource ->
-                        LaunchedEffect(interactionSource) {
-                            interactionSource.interactions.collect {
-                                if (it is PressInteraction.Release) {
-                                    showDatePicker = true
-                                }
-                            }
-                        }
-                    },
-        )
-
-        // Time Picker
-        OutlinedTextField(
-            value = formattedTime,
-            onValueChange = {},
-            label = { Text(stringResource(Res.string.match_time)) },
-            readOnly = true,
-            isError = timeError != null,
-            supportingText =
-                if (timeError != null) {
-                    { Text(timeError!!) }
-                } else {
-                    null
-                },
-            trailingIcon = {
-                IconButton(onClick = { showTimePicker = true }) {
-                    Icon(Icons.Default.AccessTime, contentDescription = null)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            interactionSource =
-                remember { MutableInteractionSource() }
-                    .also { interactionSource ->
-                        LaunchedEffect(interactionSource) {
-                            interactionSource.interactions.collect {
-                                if (it is PressInteraction.Release) {
-                                    showTimePicker = true
-                                }
-                            }
-                        }
-                    },
-        )
-
-        // Number of Periods - Radio Buttons
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // Scrolls when the keyboard leaves less room than the form needs (#560): on iOS the wizard
+        // shrinks above the keyboard (#539), and the buttons stay below the fields at full size.
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(TFMSpacing.spacing03),
+        ) {
             Text(
-                text = stringResource(Res.string.number_of_periods),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(bottom = 8.dp),
+                text = stringResource(Res.string.wizard_step_general_data),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
             )
-            if (periodTypeSelectable) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    // 2 Halves
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .clickable { numberOfPeriods = 2 },
-                    ) {
-                        RadioButton(
-                            selected = numberOfPeriods == 2,
-                            onClick = { numberOfPeriods = 2 },
-                        )
-                        Text(
-                            text = stringResource(Res.string.two_halves),
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
 
-                    // 4 Quarters
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .clickable { numberOfPeriods = 4 },
-                    ) {
-                        RadioButton(
-                            selected = numberOfPeriods == 4,
-                            onClick = { numberOfPeriods = 4 },
-                        )
-                        Text(
-                            text = stringResource(Res.string.four_quarters),
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-            } else {
-                Text(
-                    text = stringResource(Res.string.fixed_period_format, periodDurationMinutes),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+            Spacer(modifier = Modifier.height(TFMSpacing.spacing02))
+
+            AppTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = opponent,
+                onValueChange = {
+                    opponent = it
+                    opponentError = null
+                },
+                label = { Text(stringResource(Res.string.opponent)) },
+                isError = opponentError != null,
+                supportingText =
+                    if (opponentError != null) {
+                        { Text(opponentError!!) }
+                    } else {
+                        null
+                    },
+                keyboardOptions =
+                    KeyboardOptions(
+                        imeAction = ImeAction.Next,
+                        capitalization = KeyboardCapitalization.Words,
+                    ),
+                keyboardActions =
+                    KeyboardActions(onNext = {
+                        focusManager.moveFocus(FocusDirection.Down)
+                    }),
+            )
+
+            AppTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = location,
+                onValueChange = {
+                    location = it
+                    locationError = null
+                },
+                label = { Text(stringResource(Res.string.location)) },
+                isError = locationError != null,
+                supportingText =
+                    if (locationError != null) {
+                        { Text(locationError!!) }
+                    } else {
+                        null
+                    },
+                keyboardOptions =
+                    KeyboardOptions(
+                        imeAction = ImeAction.Done,
+                        capitalization = KeyboardCapitalization.Words,
+                    ),
+                keyboardActions = KeyboardActions(onNext = { focusManager.clearFocus() }),
+            )
+
+            if (homeGround != null) {
+                SuggestionChip(
+                    onClick = {
+                        location = homeGround
+                        locationError = null
+                        focusManager.clearFocus()
+                    },
+                    label = { Text(homeGround) },
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.weight(1f))
+            // Date Picker
+            OutlinedTextField(
+                value = formattedDate,
+                onValueChange = {},
+                label = { Text(stringResource(Res.string.match_date)) },
+                readOnly = true,
+                isError = dateError != null,
+                supportingText =
+                    if (dateError != null) {
+                        { Text(dateError!!) }
+                    } else {
+                        null
+                    },
+                trailingIcon = {
+                    IconButton(onClick = { showDatePicker = true }) {
+                        Icon(Icons.Default.DateRange, contentDescription = null)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                interactionSource =
+                    remember { MutableInteractionSource() }
+                        .also { interactionSource ->
+                            LaunchedEffect(interactionSource) {
+                                interactionSource.interactions.collect {
+                                    if (it is PressInteraction.Release) {
+                                        showDatePicker = true
+                                    }
+                                }
+                            }
+                        },
+            )
+
+            // Time Picker
+            OutlinedTextField(
+                value = formattedTime,
+                onValueChange = {},
+                label = { Text(stringResource(Res.string.match_time)) },
+                readOnly = true,
+                isError = timeError != null,
+                supportingText =
+                    if (timeError != null) {
+                        { Text(timeError!!) }
+                    } else {
+                        null
+                    },
+                trailingIcon = {
+                    IconButton(onClick = { showTimePicker = true }) {
+                        Icon(Icons.Default.AccessTime, contentDescription = null)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                interactionSource =
+                    remember { MutableInteractionSource() }
+                        .also { interactionSource ->
+                            LaunchedEffect(interactionSource) {
+                                interactionSource.interactions.collect {
+                                    if (it is PressInteraction.Release) {
+                                        showTimePicker = true
+                                    }
+                                }
+                            }
+                        },
+            )
+
+            // Number of Periods - Radio Buttons
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(Res.string.number_of_periods),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                if (periodTypeSelectable) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        // 2 Halves
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .clickable { numberOfPeriods = 2 },
+                        ) {
+                            RadioButton(
+                                selected = numberOfPeriods == 2,
+                                onClick = { numberOfPeriods = 2 },
+                            )
+                            Text(
+                                text = stringResource(Res.string.two_halves),
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+
+                        // 4 Quarters
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .clickable { numberOfPeriods = 4 },
+                        ) {
+                            RadioButton(
+                                selected = numberOfPeriods == 4,
+                                onClick = { numberOfPeriods = 4 },
+                            )
+                            Text(
+                                text = stringResource(Res.string.four_quarters),
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = stringResource(Res.string.fixed_period_format, periodDurationMinutes),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
