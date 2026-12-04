@@ -16,12 +16,14 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -190,6 +192,28 @@ class JoinClubViewModelTest {
         viewModel.onInvitationCodeChanged(code)
 
         viewModel.joinClub()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as JoinClubViewModel.UiState.Error
+        assertEquals(JoinClubError.CLUB_NOT_FOUND, state.error)
+    }
+
+    @Test
+    fun `joinClub should emit Loading before CLUB_NOT_FOUND error when the code matches no club`() = runTest {
+        val code = "ZZXXCC"
+        val lookupFinished = CompletableDeferred<Unit>()
+        coEvery { joinClubByCodeUseCase.invoke(code) } coAnswers {
+            lookupFinished.await()
+            throw ClubNotFoundException(code)
+        }
+        viewModel.onInvitationCodeChanged(code)
+
+        viewModel.joinClub()
+        runCurrent()
+
+        assertEquals(JoinClubViewModel.UiState.Loading, viewModel.uiState.value)
+
+        lookupFinished.complete(Unit)
         advanceUntilIdle()
 
         val state = viewModel.uiState.value as JoinClubViewModel.UiState.Error
