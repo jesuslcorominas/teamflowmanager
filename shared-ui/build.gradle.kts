@@ -48,8 +48,23 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
             }
         }
+        val androidUnitTest by getting {
+            // runComposeUiTest needs an Android runtime on the local JVM: without Robolectric it fails
+            // on the android.jar stubs (Build.FINGERPRINT is null).
+            dependencies {
+                implementation(libs.robolectric)
+                implementation(libs.androidx.compose.ui.test.manifest.kmp)
+            }
+        }
+        val iosTest by creating {
+            dependsOn(getByName("commonTest"))
+        }
+        val iosArm64Test by getting { dependsOn(iosTest) }
+        val iosSimulatorArm64Test by getting { dependsOn(iosTest) }
     }
 }
 
@@ -85,5 +100,9 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 }
