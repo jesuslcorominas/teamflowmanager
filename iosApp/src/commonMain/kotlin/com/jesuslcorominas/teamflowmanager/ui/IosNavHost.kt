@@ -110,7 +110,10 @@ internal fun IosNavHost(
         is IosDestination.CreateClub ->
             CreateClubScreen(
                 onClubCreated = {
-                    navController.navigateClearing(IosDestination.Team(Route.Team.MODE_CREATE))
+                    // The club's team list goes under the team creation, so its back arrow has
+                    // somewhere to go: alone in the stack, popping it did nothing (#558).
+                    navController.navigateClearing(IosDestination.TeamList)
+                    navController.navigate(IosDestination.Team(Route.Team.MODE_CREATE))
                 },
                 onNavigateBack = { navController.popBackStack() },
             )
