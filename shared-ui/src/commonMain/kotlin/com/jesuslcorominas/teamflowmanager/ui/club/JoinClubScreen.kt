@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -220,6 +222,9 @@ private fun JoinClubForm(
     val uiState by viewModel.uiState.collectAsState()
     val invitationCode by viewModel.invitationCode.collectAsState()
     val invitationCodeError by viewModel.invitationCodeError.collectAsState()
+    // On iOS a focused field brings the keyboard back when readOnly flips to Loading, hiding the
+    // button's progress and the error snackbar (#557). Drop the focus before submitting.
+    val focusManager = LocalFocusManager.current
 
     Column(
         modifier =
@@ -274,13 +279,17 @@ private fun JoinClubForm(
                     }
                 },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             readOnly = uiState is JoinClubViewModel.UiState.Loading,
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
-            onClick = { viewModel.joinClub() },
+            onClick = {
+                focusManager.clearFocus()
+                viewModel.joinClub()
+            },
             enabled = uiState !is JoinClubViewModel.UiState.Loading && invitationCode.isNotBlank(),
             modifier =
                 Modifier
