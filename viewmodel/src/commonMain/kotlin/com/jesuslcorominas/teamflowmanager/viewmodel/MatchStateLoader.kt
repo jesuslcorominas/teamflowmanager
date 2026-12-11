@@ -75,7 +75,7 @@ internal class MatchStateLoader(
 
                     // Filter player times to show only those from completed operations
                     // This prevents UI flicker during multi-step atomic operations
-                    val filteredPlayerTimes =
+                    val operationFilteredPlayerTimes =
                         if (match.lastCompletedOperationId != null) {
                             playerTimes.filter { playerTime ->
                                 // Show players whose lastOperationId matches the match's last completed operation
@@ -89,6 +89,16 @@ internal class MatchStateLoader(
                         } else {
                             // No operations completed yet, show all player times
                             playerTimes
+                        }
+
+                    // Tolerance guard: data written before the atomic-operation fix may carry
+                    // mismatched operation ids, and the filter would then leave the pitch empty.
+                    // A possibly stale line-up is better than an empty pitch mid-match.
+                    val filteredPlayerTimes =
+                        if (operationFilteredPlayerTimes.none { it.status != PlayerTimeStatus.ON_BENCH }) {
+                            playerTimes
+                        } else {
+                            operationFilteredPlayerTimes
                         }
 
                     val playerTimeItems =
