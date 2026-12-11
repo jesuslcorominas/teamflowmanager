@@ -182,9 +182,17 @@ class TeamViewModel(
         }
     }
 
-    fun requestBack(onNavigateBack: () -> Unit) {
-        if (isEditMode) {
-            // TODO check if there are unsaved changes
+    /**
+     * Asks to leave the screen, warning first when there are unsaved changes, in creation and edition alike.
+     *
+     * The form keeps what is typed in its own state until "Save", so the screen reports here whether
+     * there is anything to lose, as the wizards do (#511, #570).
+     */
+    fun requestBack(
+        hasPendingChanges: Boolean,
+        onNavigateBack: () -> Unit,
+    ) {
+        if (hasPendingChanges) {
             _showExitDialog.value = true
         } else {
             onNavigateBack()

@@ -10,6 +10,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.jesuslcorominas.teamflowmanager.domain.analytics.ScreenName
 import com.jesuslcorominas.teamflowmanager.ui.analytics.TrackScreenView
@@ -51,8 +54,11 @@ fun TeamScreen(
     val showTeamTypeChangeError by viewModel.showTeamTypeChangeError.collectAsState()
     val showSaveError by viewModel.showSaveError.collectAsState()
 
+    // Reported by the form: what it holds only reaches the ViewModel on "Save" (#570).
+    var hasPendingChanges by remember { mutableStateOf(false) }
+
     AppBackHandler(enabled = !showExitDialog) {
-        viewModel.requestBack(onNavigateBackRequest)
+        viewModel.requestBack(hasPendingChanges, onNavigateBackRequest)
     }
 
     Surface(
@@ -67,6 +73,7 @@ fun TeamScreen(
                         team = state.team,
                         players = state.players,
                         onShowTeamTypeChangeError = { viewModel.showTeamTypeChangeError() },
+                        onPendingChangesChange = { hasPendingChanges = it },
                     ) { team, captainId ->
                         viewModel.updateTeam(team, captainId, onNavigateBackRequest)
                     }
@@ -94,6 +101,7 @@ fun TeamScreen(
                         TeamForm(
                             clubId = state.clubId,
                             isPresident = state.isPresident,
+                            onPendingChangesChange = { hasPendingChanges = it },
                             onSave = { team, _ ->
                                 viewModel.createTeam(team) {
                                     if (state.isPresident && onNavigateToTeamList != null) {
@@ -105,7 +113,7 @@ fun TeamScreen(
                             },
                         )
 
-                        IosBackButton(onBack = { viewModel.requestBack(onNavigateBackRequest) })
+                        IosBackButton(onBack = { viewModel.requestBack(hasPendingChanges, onNavigateBackRequest) })
                     }
                 }
             }
