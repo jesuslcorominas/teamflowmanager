@@ -1,0 +1,32 @@
+# PR-Agent settings. Read from the default branch (develop); the workflow is .github/workflows/pr-agent.yml.
+
+[config]
+response_language = "es-ES"
+
+[pr_reviewer]
+num_max_findings = 5
+# Drop findings the model rates below 7/10. Since PR-Agent 0.51, /improve runs /review,
+# so this filter applies to both.
+min_finding_confidence = 7
+extra_instructions = """
+Revisa como desarrollador sénior de Kotlin Multiplatform y Compose Multiplatform.
+
+Contexto del proyecto:
+- Clean Architecture con fronteras de módulo estrictas: `domain` y `usecase` son Kotlin puro, sin Compose, Firebase ni dependencias de plataforma.
+- `usecase` define sus propias interfaces de repositorio; `data/core` las implementa con DataSources (`data/local`, `data/remote`). La capa de use case no depende de la de datos.
+- Cada use case es una interfaz más una clase `Impl`; devuelven `Flow<T>` y los ViewModels exponen `StateFlow` a Compose.
+- Inyección con Koin, compuesta en `:di`. En pantallas KMP se usa `org.koin.compose.viewmodel.koinViewModel`.
+- Prefiere `commonMain` frente a los source sets de plataforma; `shared-ui` es Compose Multiplatform compartido por Android e iOS.
+- Las operaciones de partido son atómicas: `Match.lastCompletedOperationId` evita estados inconsistentes entre dispositivos.
+
+Céntrate en:
+- Corrutinas, StateFlow y ciclo de vida.
+- Errores lógicos y casos límite.
+- Concurrencia y escrituras en Firestore.
+- Regresiones en Android o en iOS.
+- Calidad de los tests.
+
+Formato:
+- Solo observaciones accionables, cada una con su severidad: P0 (bug o pérdida de datos), P1 (importante) o P2 (menor).
+- Nada de estilo ni formato: eso ya lo cubre ktlint.
+"""

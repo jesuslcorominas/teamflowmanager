@@ -1,0 +1,80 @@
+name: PR Agent
+
+# Advisory AI review of pull requests with PR-Agent and Gemini (Google AI Studio).
+# It is not a required check and never blocks the merge: CI Gate stays the only gate.
+#
+# Security: this job gets the GEMINI_API_KEY secret, but it runs no code from the PR. There is
+# no checkout: PR-Agent reads the diff through the GitHub API. It uses `pull_request`, never
+# `pull_request_target`, and skips fork PRs, drafts, bots and comments from outsiders.
+#
+# The reviewer settings live in .pr_agent.toml, which PR-Agent reads from the default branch
+# (develop), so a PR cannot change its own review instructions.
+#
+# Pinning: the image is pinned by digest, not by the action's commit SHA. The action wrapper
+# builds `FROM pragent/pr-agent:github_action`, a rolling tag, so a SHA would pin nothing.
+# The digest below is the `0.51.0-github_action` image, attested as built from tag v0.51.0.
+
+on:
+  pull_request:
+    branches: [develop]
+    # No `synchronize`: one automatic review per PR, not one per push (free-tier quota).
+    types: [opened, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  pr_agent:
+    name: PR Agent review
+    # Concurrency is set on the job, not the workflow. A workflow-level group is joined before
+    # any `if` runs, so every comment on the PR (a plain remark, an outsider, a bot posting a
+    # coverage report) would cancel the review in progress, and without `synchronize` it would
+    # not run again. GitHub's docs do not say whether a job skipped by its `if` still joins its
+    # group, so the key does not rely on it: it repeats the `if` below, and an event that does
+    # not qualify gets a key of its own (the run id) that cannot clash with a real review.
+    # Keep both conditions in sync.
+    concurrency:
+      group: >-
+        ${{
+          (github.event.sender.type != 'Bot' && (
+            (github.event_name == 'pull_request'
+              && !github.event.pull_request.draft
+              && github.event.pull_request.head.repo.full_name == github.repository)
+            || (github.event_name == 'issue_comment'
+              && github.event.issue.pull_request
+              && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+              && startsWith(github.event.comment.body, '/'))
+          ))
+          && format('pr-agent-{0}', github.event.pull_request.number || github.event.issue.number)
+          || format('pr-agent-skipped-{0}', github.run_id)
+        }}
+      cancel-in-progress: true
+    if: >-
+      github.event.sender.type != 'Bot' && (
+        (github.event_name == 'pull_request'
+          && !github.event.pull_request.draft
+          && github.event.pull_request.head.repo.full_name == github.repository)
+        || (github.event_name == 'issue_comment'
+          && github.event.issue.pull_request
+          && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+          && startsWith(github.event.comment.body, '/'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Run PR-Agent
+        uses: docker://pragent/pr-agent@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd # v0.51.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          config.model: "gemini/gemini-4-hydrogen"
+          config.fallback_models: '["gemini/gemini-3.8-flash"]'
+          config.reasoning_effort: "medium"
+          GOOGLE_AI_STUDIO.GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          github_action_config.auto_review: "true"
+          github_action_config.auto_describe: "false"
+          github_action_config.auto_improve: "false"
