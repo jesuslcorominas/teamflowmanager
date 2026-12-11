@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,19 +62,26 @@ fun TeamForm(
     clubId: String? = null,
     isPresident: Boolean = false,
     onShowTeamTypeChangeError: () -> Unit = {},
+    onPendingChangesChange: (Boolean) -> Unit = {},
     onSave: (Team, String?) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
-    var formState by remember {
-        val baseState = team.toTeamFormState()
-        mutableStateOf(
+    val initialFormState =
+        remember {
+            val baseState = team.toTeamFormState()
             baseState.copy(
                 clubId = clubId ?: baseState.clubId,
-            ),
-        )
-    }
+            )
+        }
+    var formState by remember { mutableStateOf(initialFormState) }
 
-    var selectedOption by remember { mutableStateOf(players.firstOrNull { it.isCaptain }?.id) }
+    val initialCaptainId = remember { players.firstOrNull { it.isCaptain }?.id }
+    var selectedOption by remember { mutableStateOf(initialCaptainId) }
+
+    // These edits only reach the ViewModel on "Save", so tell the screen whether there is anything to lose (#570).
+    val hasPendingChanges =
+        formState.copy(errors = FormErrors()) != initialFormState || selectedOption != initialCaptainId
+    LaunchedEffect(hasPendingChanges) { onPendingChangesChange(hasPendingChanges) }
 
     var teamTypeExpanded by remember { mutableStateOf(false) }
 

@@ -371,35 +371,62 @@ class TeamViewModelTest {
     }
 
     @Test
-    fun `requestBack in non-edit mode should navigate back without dialog`() =
+    fun `requestBack in create mode with changes should show exit dialog`() =
         runTest(testDispatcher) {
-            viewModel = createViewModelWithTeam(mode = "")
+            viewModel = createViewModelWithTeam(mode = TeamViewModel.MODE_CREATE)
             advanceUntilIdle()
             var navigatedBack = false
 
-            viewModel.requestBack { navigatedBack = true }
+            viewModel.requestBack(hasPendingChanges = true) { navigatedBack = true }
+
+            assert(!navigatedBack)
+            assert(viewModel.showExitDialog.value)
+        }
+
+    @Test
+    fun `requestBack in create mode without changes should navigate back without dialog`() =
+        runTest(testDispatcher) {
+            viewModel = createViewModelWithTeam(mode = TeamViewModel.MODE_CREATE)
+            advanceUntilIdle()
+            var navigatedBack = false
+
+            viewModel.requestBack(hasPendingChanges = false) { navigatedBack = true }
 
             assert(navigatedBack)
             assert(!viewModel.showExitDialog.value)
         }
 
     @Test
-    fun `requestBack in edit mode should show exit dialog`() = runTest(testDispatcher) {
-        viewModel = createViewModelWithTeam(mode = TeamViewModel.MODE_EDIT)
-        advanceUntilIdle()
-        var navigatedBack = false
+    fun `requestBack in edit mode with changes should show exit dialog`() =
+        runTest(testDispatcher) {
+            viewModel = createViewModelWithTeam(mode = TeamViewModel.MODE_EDIT)
+            advanceUntilIdle()
+            var navigatedBack = false
 
-        viewModel.requestBack { navigatedBack = true }
+            viewModel.requestBack(hasPendingChanges = true) { navigatedBack = true }
 
-        assert(!navigatedBack)
-        assert(viewModel.showExitDialog.value)
-    }
+            assert(!navigatedBack)
+            assert(viewModel.showExitDialog.value)
+        }
+
+    @Test
+    fun `requestBack in edit mode without changes should navigate back without dialog`() =
+        runTest(testDispatcher) {
+            viewModel = createViewModelWithTeam(mode = TeamViewModel.MODE_EDIT)
+            advanceUntilIdle()
+            var navigatedBack = false
+
+            viewModel.requestBack(hasPendingChanges = false) { navigatedBack = true }
+
+            assert(navigatedBack)
+            assert(!viewModel.showExitDialog.value)
+        }
 
     @Test
     fun `discardChanges should hide dialog and navigate back`() = runTest(testDispatcher) {
         viewModel = createViewModelWithTeam(mode = TeamViewModel.MODE_EDIT)
         advanceUntilIdle()
-        viewModel.requestBack { }
+        viewModel.requestBack(hasPendingChanges = true) { }
         var navigatedBack = false
 
         viewModel.discardChanges { navigatedBack = true }
@@ -412,7 +439,7 @@ class TeamViewModelTest {
     fun `dismissExitDialog should set showExitDialog to false`() = runTest(testDispatcher) {
         viewModel = createViewModelWithTeam(mode = TeamViewModel.MODE_EDIT)
         advanceUntilIdle()
-        viewModel.requestBack { }
+        viewModel.requestBack(hasPendingChanges = true) { }
 
         viewModel.dismissExitDialog()
 
