@@ -5,6 +5,7 @@ package com.jesuslcorominas.teamflowmanager.di
 
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchReportData
 import com.jesuslcorominas.teamflowmanager.domain.model.TimelineEvent
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.domain.utils.MatchReportPdfExporter
 import com.jesuslcorominas.teamflowmanager.di.IosPdfDrawing.MARGIN
 import com.jesuslcorominas.teamflowmanager.di.IosPdfDrawing.PAGE_H
@@ -56,7 +57,8 @@ internal class IosMatchReportPdfExporterImpl : MatchReportPdfExporter {
             y = drawLabelValue("Rival", match.opponent, y)
             y = drawLabelValue("Fecha", dateStr, y)
             y = drawLabelValue("Lugar", match.location, y)
-            y = drawLabelValue("Resultado", "${match.goals} - ${match.opponentGoals}", y)
+            val resultOrder = resolveDisplayOrder(match.isHome, match.teamName, match.opponent, match.goals, match.opponentGoals)
+            y = drawLabelValue("Resultado", "${resultOrder.leftGoals} - ${resultOrder.rightGoals}", y)
             y += LINE_H
 
             y = drawSectionTitle("Jugadores", y)
@@ -84,7 +86,7 @@ internal class IosMatchReportPdfExporterImpl : MatchReportPdfExporter {
                         UIGraphicsBeginPDFPage()
                         y = MARGIN
                     }
-                    y = drawTimelineRow(event, y)
+                    y = drawTimelineRow(event, match.isHome, y)
                 }
             }
 
@@ -183,6 +185,7 @@ internal class IosMatchReportPdfExporterImpl : MatchReportPdfExporter {
 
     private fun drawTimelineRow(
         event: TimelineEvent,
+        isHome: Boolean,
         y: Double,
     ): Double {
         drawText(
@@ -192,7 +195,7 @@ internal class IosMatchReportPdfExporterImpl : MatchReportPdfExporter {
             UIFont.boldSystemFontOfSize(BODY_SIZE),
             UIColor.darkGrayColor,
         )
-        drawText(timelineEventText(event), MARGIN + 40.0, y, UIFont.systemFontOfSize(BODY_SIZE))
+        drawText(timelineEventText(event, isHome), MARGIN + 40.0, y, UIFont.systemFontOfSize(BODY_SIZE))
         val ctx = UIGraphicsGetCurrentContext()
         if (ctx != null) {
             CGContextSetStrokeColorWithColor(ctx, UIColor(red = 0.9, green = 0.9, blue = 0.9, alpha = 1.0).CGColor)
@@ -254,7 +257,10 @@ internal class IosMatchReportPdfExporterImpl : MatchReportPdfExporter {
 
     private fun formatTimeMinutes(millis: Long): String = "${millis / 60000}'"
 
-    private fun timelineEventText(event: TimelineEvent): String =
+    private fun timelineEventText(
+        event: TimelineEvent,
+        isHome: Boolean,
+    ): String =
         when (event) {
             is TimelineEvent.StartingLineup -> {
                 val names = event.players.take(5).joinToString(", ") { "${it.number}. ${it.firstName}" }
@@ -262,7 +268,8 @@ internal class IosMatchReportPdfExporterImpl : MatchReportPdfExporter {
                 "Alineación inicial: $names$extra"
             }
             is TimelineEvent.GoalScored -> {
-                val score = "(${event.teamScore}-${event.opponentScore})"
+                val order = resolveDisplayOrder(isHome, "", "", event.teamScore, event.opponentScore)
+                val score = "(${order.leftGoals}-${order.rightGoals})"
                 if (event.isOpponentGoal) {
                     "Gol rival $score"
                 } else {

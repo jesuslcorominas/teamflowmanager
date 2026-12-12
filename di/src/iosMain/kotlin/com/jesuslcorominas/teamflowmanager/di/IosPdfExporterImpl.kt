@@ -5,6 +5,7 @@ package com.jesuslcorominas.teamflowmanager.di
 
 import com.jesuslcorominas.teamflowmanager.domain.model.ExportData
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerExportStats
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.domain.utils.PdfExporter
 import com.jesuslcorominas.teamflowmanager.di.IosPdfDrawing.MARGIN
 import com.jesuslcorominas.teamflowmanager.di.IosPdfDrawing.PAGE_H
@@ -112,7 +113,8 @@ internal class IosPdfExporterImpl : PdfExporter {
                         y = MARGIN
                     }
                     val date = formatDate(result.date, "dd/MM/yyyy")
-                    val score = "${result.teamGoals} - ${result.opponentGoals}"
+                    val scoreOrder = resolveDisplayOrder(result.match.isHome, teamName, result.opponent, result.teamGoals, result.opponentGoals)
+                    val score = "${scoreOrder.leftGoals} - ${scoreOrder.rightGoals}"
                     y = drawBody("$date | ${result.opponent} ($score) - ${result.location}", y)
                 }
             }

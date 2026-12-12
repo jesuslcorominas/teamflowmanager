@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
 import com.jesuslcorominas.teamflowmanager.domain.model.ExportData
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.domain.utils.PdfExporter
 import java.io.File
 import java.io.FileOutputStream
@@ -154,7 +155,8 @@ class PdfExporterImpl(private val context: Context) : PdfExporter {
                 }
 
                 val date = dateFormat.format(Date(result.date))
-                val scoreText = "${result.teamGoals} - ${result.opponentGoals}"
+                val scoreOrder = resolveDisplayOrder(result.match.isHome, teamName, result.opponent, result.teamGoals, result.opponentGoals)
+                val scoreText = "${scoreOrder.leftGoals} - ${scoreOrder.rightGoals}"
                 val text = "$date | ${result.opponent} ($scoreText) - ${result.location}"
                 yPosition = drawText(canvas, text, yPosition, BODY_SIZE)
                 yPosition += LINE_HEIGHT
