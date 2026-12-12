@@ -8,4 +8,5 @@ data class SkeletonMatch(
     val squadCallUpIds: List<String>,
     val captainId: String,
     val startingLineupIds: List<String>,
+    val isHome: Boolean = true,
 )
