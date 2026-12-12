@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.jesuslcorominas.teamflowmanager.domain.analytics.ScreenName
 import com.jesuslcorominas.teamflowmanager.domain.model.ClubRole
 import com.jesuslcorominas.teamflowmanager.domain.model.Team
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.ui.analytics.TrackScreenView
 import com.jesuslcorominas.teamflowmanager.ui.components.Loading
 import com.jesuslcorominas.teamflowmanager.ui.components.card.AppCard
@@ -450,8 +451,16 @@ private fun MatchStatusSection(
                         fontWeight = FontWeight.Bold,
                     )
                 }
+                val scoreDisplay =
+                    resolveDisplayOrder(
+                        isHome = currentMatch.isHome,
+                        teamName = currentMatch.teamName,
+                        opponent = currentMatch.opponent,
+                        goals = currentMatch.goals,
+                        opponentGoals = currentMatch.opponentGoals,
+                    )
                 Text(
-                    text = "${currentMatch.goals} – ${currentMatch.opponentGoals}",
+                    text = "${scoreDisplay.leftGoals} – ${scoreDisplay.rightGoals}",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                 )

@@ -36,6 +36,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.GlobalNotificationState
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
 import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.ui.analytics.TrackScreenView
 import com.jesuslcorominas.teamflowmanager.ui.components.AppBackHandler
 import com.jesuslcorominas.teamflowmanager.ui.components.EmptyContent
@@ -424,8 +425,16 @@ private fun LiveMatchCard(
                     )
                 }
             }
+            val scoreDisplay =
+                resolveDisplayOrder(
+                    isHome = match.isHome,
+                    teamName = match.teamName,
+                    opponent = match.opponent,
+                    goals = match.goals,
+                    opponentGoals = match.opponentGoals,
+                )
             Text(
-                text = "${match.goals} – ${match.opponentGoals}",
+                text = "${scoreDisplay.leftGoals} – ${scoreDisplay.rightGoals}",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )

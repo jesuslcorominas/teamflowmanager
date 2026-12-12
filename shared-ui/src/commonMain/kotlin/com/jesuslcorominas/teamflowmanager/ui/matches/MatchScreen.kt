@@ -1043,6 +1043,7 @@ private fun FinishedMatchState(
                     TimelineContent(
                         events = state.timelineEvents,
                         modifier = Modifier.fillMaxSize(),
+                        isHome = state.match.isHome,
                     )
                 TAB_STATISTICS ->
                     StatisticsTabContent(
@@ -1050,6 +1051,7 @@ private fun FinishedMatchState(
                         playerActivity = state.playerActivity,
                         teamName = state.match.teamName,
                         opponentName = state.match.opponent,
+                        isHome = state.match.isHome,
                     )
             }
         }
@@ -1275,6 +1277,7 @@ private fun StatisticsTabContent(
     playerActivity: List<PlayerActivityInterval>,
     teamName: String,
     opponentName: String,
+    isHome: Boolean = true,
 ) {
     if (scoreEvolution.isEmpty() && playerActivity.isEmpty()) {
         Box(
@@ -1305,6 +1308,7 @@ private fun StatisticsTabContent(
                     playerActivity = playerActivity,
                     teamName = teamName,
                     opponentName = opponentName,
+                    isHome = isHome,
                 )
             }
         }

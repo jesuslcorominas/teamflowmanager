@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
 import com.jesuslcorominas.teamflowmanager.domain.model.TimelineEvent
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.ui.main.LocalContentBottomPadding
 import com.jesuslcorominas.teamflowmanager.ui.theme.Primary
 import com.jesuslcorominas.teamflowmanager.ui.theme.SubstitutionGreen
@@ -60,6 +61,7 @@ import teamflowmanager.shared_ui.generated.resources.timeline_timeout
 fun TimelineContent(
     events: List<TimelineEvent>,
     modifier: Modifier = Modifier,
+    isHome: Boolean = true,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -73,16 +75,22 @@ fun TimelineContent(
         verticalArrangement = Arrangement.spacedBy(TFMSpacing.spacing03),
     ) {
         items(events) { event ->
-            TimelineEventCard(event = event)
+            TimelineEventCard(
+                event = event,
+                isHome = isHome,
+            )
         }
     }
 }
 
 @Composable
-private fun TimelineEventCard(event: TimelineEvent) {
+private fun TimelineEventCard(
+    event: TimelineEvent,
+    isHome: Boolean,
+) {
     when (event) {
         is TimelineEvent.StartingLineup -> StartingLineupCard(event)
-        is TimelineEvent.GoalScored -> GoalScoredCard(event)
+        is TimelineEvent.GoalScored -> GoalScoredCard(event = event, isHome = isHome)
         is TimelineEvent.Substitution -> SubstitutionEventCard(event)
         is TimelineEvent.Timeout -> TimeoutCard(event)
         is TimelineEvent.PeriodBreak -> PeriodBreakCard(event)
@@ -110,12 +118,19 @@ private fun StartingLineupCard(event: TimelineEvent.StartingLineup) {
 }
 
 @Composable
-private fun GoalScoredCard(event: TimelineEvent.GoalScored) {
+private fun GoalScoredCard(
+    event: TimelineEvent.GoalScored,
+    isHome: Boolean,
+) {
     val (title, iconBackgroundColor) =
         when {
             event.isOpponentGoal -> stringResource(Res.string.timeline_opponent_goal) to SubstitutionRed
             else -> stringResource(Res.string.timeline_goal) to SubstitutionGreen
         }
+
+    val displayOrder = resolveDisplayOrder(isHome, "", "", event.teamScore, event.opponentScore)
+    val leftColor = if (isHome) Primary else SubstitutionRed
+    val rightColor = if (isHome) SubstitutionRed else Primary
 
     EventCard(
         timeMillis = event.matchElapsedTimeMillis,
@@ -138,17 +153,17 @@ private fun GoalScoredCard(event: TimelineEvent.GoalScored) {
                 horizontalArrangement = Arrangement.spacedBy(TFMSpacing.spacing02),
             ) {
                 Text(
-                    text = "${event.teamScore}",
+                    text = "${displayOrder.leftGoals}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Primary,
+                    color = leftColor,
                 )
                 Text(text = "-", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "${event.opponentScore}",
+                    text = "${displayOrder.rightGoals}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = SubstitutionRed,
+                    color = rightColor,
                 )
             }
         }
