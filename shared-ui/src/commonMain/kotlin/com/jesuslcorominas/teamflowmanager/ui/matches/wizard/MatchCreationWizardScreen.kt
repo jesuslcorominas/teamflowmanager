@@ -59,6 +59,7 @@ fun MatchCreationWizardScreen(
     val currentStep by wizardViewModel.currentStep.collectAsState()
     val showExitDialog by wizardViewModel.showExitDialog.collectAsState()
     val homeGround by wizardViewModel.homeGround.collectAsState()
+    val isHome by wizardViewModel.isHome.collectAsState()
     val scope = rememberCoroutineScope()
 
     var showDefaultCaptainDialog by remember { mutableStateOf(false) }
@@ -102,6 +103,9 @@ fun MatchCreationWizardScreen(
                                     periodDurationMinutes = wizardViewModel.getPeriodDurationMinutes(),
                                     onNext = { wizardViewModel.goToNextStep() },
                                     onCancel = { hasPendingChanges -> wizardViewModel.requestBack(onNavigateBack, hasPendingChanges) },
+                                    initialIsHome = isHome,
+                                    initialIsHomeManuallySet = wizardViewModel.isHomeLocked(),
+                                    onIsHomeChanged = { wizardViewModel.setIsHome(it) },
                                     modifier =
                                         Modifier
                                             .weight(1f)

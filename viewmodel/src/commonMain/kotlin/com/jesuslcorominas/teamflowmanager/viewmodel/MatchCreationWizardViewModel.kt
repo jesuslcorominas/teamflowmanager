@@ -13,6 +13,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import com.jesuslcorominas.teamflowmanager.domain.model.Position
 import com.jesuslcorominas.teamflowmanager.domain.model.SkeletonMatch
 import com.jesuslcorominas.teamflowmanager.domain.model.TeamType
+import com.jesuslcorominas.teamflowmanager.domain.model.computeIsHomeDefault
 import com.jesuslcorominas.teamflowmanager.domain.usecase.CreateMatchUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetCaptainPlayerUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetClubByIdUseCase
@@ -83,6 +84,12 @@ class MatchCreationWizardViewModel(
     private val _homeGround = MutableStateFlow<String?>(null)
     val homeGround: StateFlow<String?> = _homeGround.asStateFlow()
 
+    private val _isHome = MutableStateFlow(true)
+    val isHome: StateFlow<Boolean> = _isHome.asStateFlow()
+
+    // True once the user has explicitly chosen a value via setIsHome(); prevents auto-recalculation.
+    private var isHomeManuallySet = false
+
     // Flag to track if match data is loaded for edit mode
     private var matchDataLoaded = false
     private var playersLoaded = false
@@ -135,6 +142,9 @@ class MatchCreationWizardViewModel(
         _currentStep.value = WizardStep.GENERAL_DATA
         _showExitDialog.value = false
 
+        _isHome.value = true
+        isHomeManuallySet = false
+
         matchDataLoaded = false
         playersLoaded = false
         teamLoaded = false
@@ -155,6 +165,9 @@ class MatchCreationWizardViewModel(
             teamType = team?.teamType ?: TeamType.FOOTBALL_5
             team?.clubId?.let { clubId ->
                 _homeGround.value = getClubByIdUseCase.invoke(clubId)?.homeGround
+            }
+            if (!isHomeManuallySet) {
+                _isHome.value = computeIsHomeDefault(location, _homeGround.value)
             }
             teamLoaded = true
             applyPeriodRules()
@@ -198,6 +211,10 @@ class MatchCreationWizardViewModel(
         squadCallUpIds = match.squadCallUpIds.toSet()
         captainId = match.captainId
         startingLineupIds = match.startingLineupIds.toSet()
+
+        // In edit mode, load the saved value and treat it as manually chosen (no recalculation).
+        _isHome.value = match.isHome
+        isHomeManuallySet = true
 
         // Store original values for unsaved changes detection
         originalOpponent = opponent
@@ -245,7 +262,20 @@ class MatchCreationWizardViewModel(
         this.date = date
         this.time = time
         this.numberOfPeriods = numberOfPeriods
+        if (!isHomeManuallySet) {
+            _isHome.value = computeIsHomeDefault(location, _homeGround.value)
+        }
     }
+
+    fun setIsHome(value: Boolean) {
+        _isHome.value = value
+        isHomeManuallySet = true
+    }
+
+    fun getIsHome() = _isHome.value
+
+    /** True when the value was loaded from a saved match (edit mode) or the user chose it manually. */
+    fun isHomeLocked() = isHomeManuallySet
 
     fun setSquadCallUp(playerIds: Set<String>) {
         this.squadCallUpIds = playerIds
@@ -382,6 +412,7 @@ class MatchCreationWizardViewModel(
             captainId = captainId,
             squadCallUpIds = squadCallUpIds.toList(),
             startingLineupIds = startingLineupIds.toList(),
+            isHome = _isHome.value,
         )
 
     fun createMatch(
@@ -451,6 +482,7 @@ class MatchCreationWizardViewModel(
                                 squadCallUpIds = squadCallUpIds.toList(),
                                 captainId = captainId,
                                 startingLineupIds = startingLineupIds.toList(),
+                                isHome = _isHome.value,
                             )
                         updateMatchUseCase.invoke(updatedMatch)
 

@@ -13,11 +13,13 @@ internal fun hasPendingGeneralDataChanges(
     dateMillis: Long,
     timeMillis: Long?,
     numberOfPeriods: Int,
+    isHome: Boolean,
     initialOpponent: String,
     initialLocation: String,
     initialDate: Long?,
     initialTime: Long?,
     initialNumberOfPeriods: Int,
+    initialIsHome: Boolean,
     defaultDateMillis: Long,
     defaultTimeMillis: Long,
 ): Boolean =
@@ -25,4 +27,5 @@ internal fun hasPendingGeneralDataChanges(
         location != initialLocation ||
         dateMillis != (initialDate ?: defaultDateMillis) ||
         timeMillis != (initialTime ?: defaultTimeMillis) ||
-        numberOfPeriods != initialNumberOfPeriods
+        numberOfPeriods != initialNumberOfPeriods ||
+        isHome != initialIsHome
