@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.ui.components.AppTitle
 import com.jesuslcorominas.teamflowmanager.ui.components.card.AppCard
 import com.jesuslcorominas.teamflowmanager.ui.theme.TFMSpacing
@@ -38,6 +39,15 @@ fun PlayedMatchCard(
     onAction: () -> Unit = {},
     showArchiveButton: Boolean = true,
 ) {
+    val order =
+        resolveDisplayOrder(
+            isHome = match.isHome,
+            teamName = match.teamName,
+            opponent = match.opponent,
+            goals = match.goals,
+            opponentGoals = match.opponentGoals,
+        )
+
     AppCard(
         modifier =
             modifier
@@ -73,7 +83,7 @@ fun PlayedMatchCard(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(Res.string.match_score, match.goals, match.opponentGoals),
+                    text = stringResource(Res.string.match_score, order.leftGoals, order.rightGoals),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
