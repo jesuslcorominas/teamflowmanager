@@ -76,6 +76,7 @@ class MatchCreationWizardViewModel(
     private var originalSquadCallUpIds: Set<String> = emptySet()
     private var originalCaptainId: String = ""
     private var originalStartingLineupIds: Set<String> = emptySet()
+    private var originalIsHome: Boolean = true
 
     private var allPlayers: List<Player> = emptyList()
     private var activeMatchId: String = matchId
@@ -138,6 +139,7 @@ class MatchCreationWizardViewModel(
         originalSquadCallUpIds = emptySet()
         originalCaptainId = ""
         originalStartingLineupIds = emptySet()
+        originalIsHome = true
 
         _currentStep.value = WizardStep.GENERAL_DATA
         _showExitDialog.value = false
@@ -225,6 +227,7 @@ class MatchCreationWizardViewModel(
         originalSquadCallUpIds = squadCallUpIds
         originalCaptainId = captainId
         originalStartingLineupIds = startingLineupIds
+        originalIsHome = match.isHome
     }
 
     private fun loadPlayers() {
@@ -517,7 +520,8 @@ class MatchCreationWizardViewModel(
                 numberOfPeriods != originalNumberOfPeriods ||
                 squadCallUpIds != originalSquadCallUpIds ||
                 captainId != originalCaptainId ||
-                startingLineupIds != originalStartingLineupIds
+                startingLineupIds != originalStartingLineupIds ||
+                _isHome.value != originalIsHome
         }
 
         // In create mode, check if user has entered any data
@@ -527,7 +531,8 @@ class MatchCreationWizardViewModel(
             time != null ||
             squadCallUpIds.isNotEmpty() ||
             captainId.isNotEmpty() ||
-            startingLineupIds.isNotEmpty()
+            startingLineupIds.isNotEmpty() ||
+            isHomeManuallySet
     }
 
     fun requestBack(onNavigateBack: () -> Unit) {

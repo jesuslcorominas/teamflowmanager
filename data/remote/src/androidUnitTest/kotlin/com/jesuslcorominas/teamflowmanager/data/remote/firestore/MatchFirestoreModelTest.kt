@@ -165,6 +165,16 @@ class MatchFirestoreModelTest {
     }
 
     @Test
+    fun `isHome setter is annotated with PropertyName isHome`() {
+        val setter = MatchFirestoreModel::class.java.getDeclaredMethod("setHome", Boolean::class.javaPrimitiveType)
+
+        val annotation = setter.getAnnotation(PropertyName::class.java)
+
+        assertNotNull("@PropertyName annotation must be present on the isHome setter", annotation)
+        assertEquals("isHome", annotation!!.value)
+    }
+
+    @Test
     fun `toPeriodUpdateMap values match the period properties`() {
         val period = MatchPeriod(
             periodNumber = 2,

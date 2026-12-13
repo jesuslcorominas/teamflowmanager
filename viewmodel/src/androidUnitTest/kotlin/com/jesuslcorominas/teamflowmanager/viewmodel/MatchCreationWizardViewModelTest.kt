@@ -557,6 +557,70 @@ class MatchCreationWizardViewModelTest {
         assertTrue(viewModel.hasUnsavedChanges())
     }
 
+    @Test
+    fun `hasUnsavedChanges in create mode returns true when only the home selector was chosen`() =
+        runTest(testDispatcher) {
+            // Given
+            viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.setIsHome(false)
+
+            // Then
+            assertTrue(viewModel.hasUnsavedChanges())
+        }
+
+    @Test
+    fun `hasUnsavedChanges in edit mode returns true when only isHome changed`() = runTest(testDispatcher) {
+        // Given
+        val matchId = "55"
+        val match = Match(
+            id = matchId,
+            teamName = "Team",
+            opponent = "Same",
+            location = "Same",
+            periodType = PeriodType.HALF_TIME,
+            captainId = "1",
+            isHome = true,
+        )
+        coEvery { getMatchByIdUseCase.invoke(matchId) } returns flowOf(match)
+        viewModel = createViewModel(matchId)
+        advanceUntilIdle()
+
+        // When
+        viewModel.setIsHome(false)
+
+        // Then
+        assertTrue(viewModel.hasUnsavedChanges())
+    }
+
+    @Test
+    fun `hasUnsavedChanges in edit mode returns false when isHome is set back to its saved value`() =
+        runTest(testDispatcher) {
+            // Given
+            val matchId = "55"
+            val match = Match(
+                id = matchId,
+                teamName = "Team",
+                opponent = "Same",
+                location = "Same",
+                periodType = PeriodType.HALF_TIME,
+                captainId = "1",
+                isHome = false,
+            )
+            coEvery { getMatchByIdUseCase.invoke(matchId) } returns flowOf(match)
+            viewModel = createViewModel(matchId)
+            advanceUntilIdle()
+
+            // When
+            viewModel.setIsHome(true)
+            viewModel.setIsHome(false)
+
+            // Then
+            assertFalse(viewModel.hasUnsavedChanges())
+        }
+
     // ── requestBack / exitDialog ──────────────────────────────────────────────
 
     @Test
