@@ -85,6 +85,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.ScorePoint
 import com.jesuslcorominas.teamflowmanager.domain.model.SubstitutionMode
 import com.jesuslcorominas.teamflowmanager.domain.model.SubstitutionPair
 import com.jesuslcorominas.teamflowmanager.domain.model.TimelineEvent
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.ui.analytics.TrackScreenView
 import com.jesuslcorominas.teamflowmanager.ui.components.AppIconButton
 import com.jesuslcorominas.teamflowmanager.ui.components.Loading
@@ -446,8 +447,16 @@ private fun SuccessState(
     onTitleChange: (String?) -> Unit,
     onFloatingBarHeightChange: (Dp) -> Unit,
 ) {
-    LaunchedEffect(state.match.id, state.match.teamName, state.match.opponent) {
-        onTitleChange("${state.match.teamName} - ${state.match.opponent}")
+    LaunchedEffect(state.match.id, state.match.teamName, state.match.opponent, state.match.isHome) {
+        val order =
+            resolveDisplayOrder(
+                state.match.isHome,
+                state.match.teamName,
+                state.match.opponent,
+                state.match.goals,
+                state.match.opponentGoals,
+            )
+        onTitleChange("${order.leftName} - ${order.rightName}")
     }
     DisposableEffect(Unit) { onDispose { onTitleChange(null) } }
 
@@ -951,8 +960,16 @@ private fun FinishedMatchState(
     onExport: () -> Unit,
     onTitleChange: (String?) -> Unit,
 ) {
-    LaunchedEffect(state.match.id, state.match.teamName, state.match.opponent) {
-        onTitleChange("${state.match.teamName} - ${state.match.opponent}")
+    LaunchedEffect(state.match.id, state.match.teamName, state.match.opponent, state.match.isHome) {
+        val order =
+            resolveDisplayOrder(
+                state.match.isHome,
+                state.match.teamName,
+                state.match.opponent,
+                state.match.goals,
+                state.match.opponentGoals,
+            )
+        onTitleChange("${order.leftName} - ${order.rightName}")
     }
     DisposableEffect(Unit) { onDispose { onTitleChange(null) } }
 
