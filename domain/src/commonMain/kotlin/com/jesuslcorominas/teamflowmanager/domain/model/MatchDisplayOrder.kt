@@ -39,6 +39,7 @@ fun resolveDisplayOrder(
  * Computes the default value of [isHome] by comparing [location] with [homeGround].
  *
  * Returns `true` (home) when:
+ * - [location] is blank (not entered yet), or
  * - [homeGround] is null or blank, or
  * - [location] and [homeGround] match after normalizing: trim, collapse internal whitespace,
  *   and lowercase. Diacritics and abbreviations are NOT normalized.
@@ -49,7 +50,7 @@ fun computeIsHomeDefault(
     location: String,
     homeGround: String?,
 ): Boolean {
-    if (homeGround.isNullOrBlank()) return true
+    if (location.isBlank() || homeGround.isNullOrBlank()) return true
     return normalize(location) == normalize(homeGround)
 }
 

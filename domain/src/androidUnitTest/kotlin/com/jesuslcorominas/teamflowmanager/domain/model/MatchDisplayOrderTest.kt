@@ -93,4 +93,18 @@ class MatchDisplayOrderTest {
     fun `computeIsHomeDefault returns true when homeGround is blank regardless of location`() {
         assertTrue(computeIsHomeDefault("cualquier cosa", "  "))
     }
+
+    // -------------------------------------------------------------------------
+    // computeIsHomeDefault — location not entered yet
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `computeIsHomeDefault returns true when location is empty and homeGround is set`() {
+        assertTrue(computeIsHomeDefault("", "Campo Municipal"))
+    }
+
+    @Test
+    fun `computeIsHomeDefault returns true when location is blank and homeGround is set`() {
+        assertTrue(computeIsHomeDefault("   ", "Campo Municipal"))
+    }
 }

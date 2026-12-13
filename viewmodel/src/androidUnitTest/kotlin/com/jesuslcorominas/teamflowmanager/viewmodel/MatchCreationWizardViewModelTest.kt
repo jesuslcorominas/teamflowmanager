@@ -1477,6 +1477,22 @@ class MatchCreationWizardViewModelTest {
     }
 
     @Test
+    fun `isHome stays true after team load when club has homeGround and location is still empty`() =
+        runTest(testDispatcher) {
+            // Given - club with homeGround, no location entered yet
+            givenTeamWithHomeGround("Campo Municipal")
+
+            // When
+            viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            assertEquals("Campo Municipal", viewModel.homeGround.value)
+            assertTrue(viewModel.isHome.value)
+            assertFalse(viewModel.isHomeLocked())
+        }
+
+    @Test
     fun `location matching homeGround after normalization sets isHome to true`() = runTest(testDispatcher) {
         // Given
         givenTeamWithHomeGround("Campo Municipal")
