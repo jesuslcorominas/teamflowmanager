@@ -1,9 +1,19 @@
 package com.jesuslcorominas.teamflowmanager.domain.usecase
 
 sealed class MatchEventNotification {
-    data class Start(val teamName: String, val opponent: String) : MatchEventNotification()
+    data class Start(
+        val teamName: String,
+        val opponent: String,
+        val isHome: Boolean = true,
+    ) : MatchEventNotification()
 
-    data class End(val teamName: String, val opponent: String, val teamGoals: Int, val opponentGoals: Int) : MatchEventNotification()
+    data class End(
+        val teamName: String,
+        val opponent: String,
+        val teamGoals: Int,
+        val opponentGoals: Int,
+        val isHome: Boolean = true,
+    ) : MatchEventNotification()
 
     data class Goal(
         val teamName: String,
@@ -12,6 +22,7 @@ sealed class MatchEventNotification {
         val opponentGoals: Int,
         val minuteOfPlay: String?,
         val isOpponentGoal: Boolean,
+        val isHome: Boolean = true,
     ) : MatchEventNotification()
 }
 

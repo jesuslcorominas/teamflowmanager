@@ -119,6 +119,7 @@ internal class MatchGoalRecorder(
                 opponentGoals = updatedMatch.opponentGoals,
                 minuteOfPlay = notifications.minuteOfPlay(updatedMatch, snapshotTime),
                 isOpponentGoal = isOpponentGoal,
+                isHome = updatedMatch.isHome,
             )
         }
     }
