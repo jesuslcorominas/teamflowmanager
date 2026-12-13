@@ -1,6 +1,7 @@
 package com.jesuslcorominas.teamflowmanager.data.remote.firestore
 
 import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.PropertyName
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchPeriod
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
@@ -35,6 +36,12 @@ data class MatchFirestoreModel(
     // False (or missing) in documents written before #510, whose dateTime is local wall-clock
     // time encoded as UTC. See resolveMatchDateTime.
     val dateTimeIsInstant: Boolean = false,
+    // Stored as "isHome" in Firestore. The @PropertyName annotations are required because
+    // Kotlin generates an isHome() getter which the Firebase SDK would otherwise map to the
+    // field name "home" (Java bean convention strips the "is" prefix for boolean getters).
+    @get:PropertyName("isHome")
+    @set:PropertyName("isHome")
+    var isHome: Boolean = true,
 ) {
     // No-arg constructor required by Firestore
     constructor() : this(
@@ -57,6 +64,7 @@ data class MatchFirestoreModel(
         periods = emptyList(),
         lastCompletedOperationId = null,
         dateTimeIsInstant = false,
+        isHome = true,
     )
 }
 
@@ -115,6 +123,7 @@ fun MatchFirestoreModel.toDomain(timeZone: TimeZone = TimeZone.currentSystemDefa
                 }
             },
         lastCompletedOperationId = lastCompletedOperationId,
+        isHome = isHome,
     )
 }
 
@@ -139,6 +148,7 @@ fun Match.toFirestoreModel(): MatchFirestoreModel =
         periods = periods.map { it.toFirestoreModel() },
         lastCompletedOperationId = lastCompletedOperationId,
         dateTimeIsInstant = true,
+        isHome = isHome,
     )
 
 fun MatchPeriodFirestoreModel.toDomain(): MatchPeriod =

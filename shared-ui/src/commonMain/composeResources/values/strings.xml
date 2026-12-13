@@ -492,4 +492,6 @@
     <string name="substitution_discard_reason_in_already_playing">%1$s was already on the pitch</string>
     <string name="substitution_discard_reason_in_not_in_match">%1$s is not in the squad call-up</string>
     <string name="substitution_discard_reason_already_in_batch">%1$s was already part of another change in this batch</string>
+    <string name="match_home">Home</string>
+    <string name="match_away">Away</string>
 </resources>

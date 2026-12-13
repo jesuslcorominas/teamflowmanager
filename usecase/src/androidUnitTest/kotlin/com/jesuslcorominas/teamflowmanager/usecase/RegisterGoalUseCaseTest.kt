@@ -248,4 +248,82 @@ class RegisterGoalUseCaseTest {
             assertEquals(true, goal.isOwnGoal)
             assertEquals("goal-1", result)
         }
+
+    @Test
+    fun `invoke with away match should increment goals when our team scores`() =
+        runTest {
+            // Given
+            val matchId = "1"
+            val scorerId = "player-1"
+            val currentTimeMillis = System.currentTimeMillis()
+            val match = Match(
+                id = matchId,
+                teamId = "1",
+                teamName = "Team B",
+                opponent = "Opponent",
+                location = "Away Stadium",
+                periodType = PeriodType.HALF_TIME,
+                captainId = "1",
+                goals = 1,
+                opponentGoals = 2,
+                isHome = false,
+                periods = listOf(
+                    MatchPeriod(periodNumber = 1, periodDuration = 1500000L, startTimeMillis = 1000L, endTimeMillis = 601000L),
+                    MatchPeriod(periodNumber = 2, periodDuration = 1500000L, startTimeMillis = currentTimeMillis - 30000L, endTimeMillis = 0L),
+                ),
+            )
+            coEvery { matchRepository.getMatchById(matchId) } returns flowOf(match)
+            coEvery { goalRepository.insertGoal(any()) } returns "goal-1"
+
+            val matchSlot = slot<Match>()
+            coEvery { matchRepository.updateMatch(capture(matchSlot)) } returns Unit
+
+            // When
+            registerGoalUseCase(matchId, scorerId, currentTimeMillis, isOpponentGoal = false)
+
+            // Then
+            coVerify { matchRepository.updateMatch(any()) }
+            val savedMatch = matchSlot.captured
+            assertEquals(2, savedMatch.goals)
+            assertEquals(2, savedMatch.opponentGoals)
+        }
+
+    @Test
+    fun `invoke with away match should increment opponentGoals when rival scores`() =
+        runTest {
+            // Given
+            val matchId = "1"
+            val scorerId = null
+            val currentTimeMillis = System.currentTimeMillis()
+            val match = Match(
+                id = matchId,
+                teamId = "1",
+                teamName = "Team B",
+                opponent = "Opponent",
+                location = "Away Stadium",
+                periodType = PeriodType.HALF_TIME,
+                captainId = "1",
+                goals = 1,
+                opponentGoals = 2,
+                isHome = false,
+                periods = listOf(
+                    MatchPeriod(periodNumber = 1, periodDuration = 1500000L, startTimeMillis = 1000L, endTimeMillis = 601000L),
+                    MatchPeriod(periodNumber = 2, periodDuration = 1500000L, startTimeMillis = currentTimeMillis - 30000L, endTimeMillis = 0L),
+                ),
+            )
+            coEvery { matchRepository.getMatchById(matchId) } returns flowOf(match)
+            coEvery { goalRepository.insertGoal(any()) } returns "goal-1"
+
+            val matchSlot = slot<Match>()
+            coEvery { matchRepository.updateMatch(capture(matchSlot)) } returns Unit
+
+            // When
+            registerGoalUseCase(matchId, scorerId, currentTimeMillis, isOpponentGoal = true)
+
+            // Then
+            coVerify { matchRepository.updateMatch(any()) }
+            val savedMatch = matchSlot.captured
+            assertEquals(1, savedMatch.goals)
+            assertEquals(3, savedMatch.opponentGoals)
+        }
 }

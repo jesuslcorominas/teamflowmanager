@@ -1,11 +1,13 @@
 package com.jesuslcorominas.teamflowmanager.data.remote.firestore
 
+import com.google.firebase.firestore.PropertyName
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchPeriod
 import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -95,6 +97,81 @@ class MatchFirestoreModelTest {
             "endTimeMillis",
         )
         assertEquals("map keys must match MatchPeriodFirestoreModel field names", expectedKeys, map.keys)
+    }
+
+    // isHome mapping tests (AC-6 of spec #561)
+
+    @Test
+    fun `toDomain maps isHome to true when no-arg constructor is used`() {
+        val model = MatchFirestoreModel()
+
+        val match = model.toDomain(madrid)
+
+        assertTrue(match.isHome)
+    }
+
+    @Test
+    fun `toDomain maps isHome to true when model is built without explicit isHome`() {
+        // Simulates a legacy Firestore document that lacks the isHome field:
+        // the field defaults to true in MatchFirestoreModel.
+        val model = MatchFirestoreModel(teamName = "Team", opponent = "Rival", location = "Pitch")
+
+        val match = model.toDomain(madrid)
+
+        assertTrue(match.isHome)
+    }
+
+    @Test
+    fun `toDomain maps isHome to false when model has isHome false`() {
+        val model = MatchFirestoreModel(isHome = false)
+
+        val match = model.toDomain(madrid)
+
+        assertEquals(false, match.isHome)
+    }
+
+    @Test
+    fun `toFirestoreModel preserves isHome false from Match`() {
+        val match = Match(
+            id = "1",
+            teamName = "Team",
+            opponent = "Rival",
+            location = "Pitch",
+            dateTime = millis("2026-01-10T17:00:00Z"),
+            periodType = PeriodType.HALF_TIME,
+            isHome = false,
+        )
+
+        val model = match.toFirestoreModel()
+
+        assertEquals(false, model.isHome)
+    }
+
+    /**
+     * Verifies that the getter of [MatchFirestoreModel.isHome] carries
+     * `@PropertyName("isHome")` so the Firebase SDK writes the Firestore field
+     * as "isHome" rather than "home" (Java bean convention strips the "is" prefix
+     * from boolean getters). If this annotation is ever removed or renamed, the
+     * field name will silently change in Firestore.
+     */
+    @Test
+    fun `isHome getter is annotated with PropertyName isHome`() {
+        val getter = MatchFirestoreModel::class.java.getDeclaredMethod("isHome")
+
+        val annotation = getter.getAnnotation(PropertyName::class.java)
+
+        assertNotNull("@PropertyName annotation must be present on the isHome getter", annotation)
+        assertEquals("isHome", annotation!!.value)
+    }
+
+    @Test
+    fun `isHome setter is annotated with PropertyName isHome`() {
+        val setter = MatchFirestoreModel::class.java.getDeclaredMethod("setHome", Boolean::class.javaPrimitiveType)
+
+        val annotation = setter.getAnnotation(PropertyName::class.java)
+
+        assertNotNull("@PropertyName annotation must be present on the isHome setter", annotation)
+        assertEquals("isHome", annotation!!.value)
     }
 
     @Test

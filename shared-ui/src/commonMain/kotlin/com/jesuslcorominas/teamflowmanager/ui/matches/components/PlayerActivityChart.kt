@@ -82,6 +82,7 @@ fun PlayerActivityChart(
     teamName: String,
     opponentName: String,
     modifier: Modifier = Modifier,
+    isHome: Boolean = true,
 ) {
     if (scoreEvolution.isEmpty() && playerActivity.isEmpty()) return
 
@@ -134,20 +135,37 @@ fun PlayerActivityChart(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(TFMSpacing.spacing04),
             ) {
-                ToggleLegendItem(
-                    color = ChartTeamColor,
-                    label = teamName,
-                    isEnabled = false,
-                    isChecked = visibleLines["teamScore"] ?: true,
-                    onCheckedChange = { visibleLines["teamScore"] = it },
-                )
-                ToggleLegendItem(
-                    color = ChartOpponentColor,
-                    label = opponentName,
-                    isEnabled = false,
-                    isChecked = visibleLines["opponentScore"] ?: true,
-                    onCheckedChange = { visibleLines["opponentScore"] = it },
-                )
+                if (isHome) {
+                    ToggleLegendItem(
+                        color = ChartTeamColor,
+                        label = teamName,
+                        isEnabled = false,
+                        isChecked = visibleLines["teamScore"] ?: true,
+                        onCheckedChange = { visibleLines["teamScore"] = it },
+                    )
+                    ToggleLegendItem(
+                        color = ChartOpponentColor,
+                        label = opponentName,
+                        isEnabled = false,
+                        isChecked = visibleLines["opponentScore"] ?: true,
+                        onCheckedChange = { visibleLines["opponentScore"] = it },
+                    )
+                } else {
+                    ToggleLegendItem(
+                        color = ChartOpponentColor,
+                        label = opponentName,
+                        isEnabled = false,
+                        isChecked = visibleLines["opponentScore"] ?: true,
+                        onCheckedChange = { visibleLines["opponentScore"] = it },
+                    )
+                    ToggleLegendItem(
+                        color = ChartTeamColor,
+                        label = teamName,
+                        isEnabled = false,
+                        isChecked = visibleLines["teamScore"] ?: true,
+                        onCheckedChange = { visibleLines["teamScore"] = it },
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(TFMSpacing.spacing03))

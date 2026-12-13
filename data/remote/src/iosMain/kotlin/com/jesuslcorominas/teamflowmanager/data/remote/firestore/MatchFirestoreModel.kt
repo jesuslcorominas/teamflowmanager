@@ -5,6 +5,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.MatchPeriod
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
 import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -31,6 +32,8 @@ data class MatchFirestoreModel(
     // False (or missing) in documents written before #510, whose dateTime is local wall-clock
     // time encoded as UTC. See resolveMatchDateTime.
     val dateTimeIsInstant: Boolean = false,
+    @SerialName("isHome")
+    val isHome: Boolean = true,
 )
 
 @Serializable
@@ -77,6 +80,7 @@ fun MatchFirestoreModel.toDomain(timeZone: TimeZone = TimeZone.currentSystemDefa
                 }
             },
         lastCompletedOperationId = lastCompletedOperationId,
+        isHome = isHome,
     )
 }
 
@@ -109,6 +113,7 @@ fun Match.toFirestoreModel(): MatchFirestoreModel =
         periods = periods.map { it.toFirestoreModel() },
         lastCompletedOperationId = lastCompletedOperationId,
         dateTimeIsInstant = true,
+        isHome = isHome,
     )
 
 fun MatchPeriod.toFirestoreModel(): MatchPeriodFirestoreModel =

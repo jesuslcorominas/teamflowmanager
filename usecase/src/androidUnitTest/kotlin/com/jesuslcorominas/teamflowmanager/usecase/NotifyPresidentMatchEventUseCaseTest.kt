@@ -295,4 +295,215 @@ class NotifyPresidentMatchEventUseCaseTest {
             // When — must not throw
             useCase(event, matchId, teamRemoteId, clubRemoteId)
         }
+
+    // --- isHome=false (away match) tests ---
+
+    @Test
+    fun `start away match sends FCM payload with isHome false`() =
+        runTest {
+            // Given
+            every {
+                notificationPreferencesRepository.getPreferences(presidentUserId, clubRemoteId)
+            } returns flowOf(UserNotificationPreferences(userId = presidentUserId, globalMatchEvents = true))
+
+            val event = MatchEventNotification.Start("Team A", "Rival", isHome = false)
+
+            // When
+            useCase(event, matchId, teamRemoteId, clubRemoteId)
+
+            // Then: payload preserves teamName/opponent without inversion; isHome=false propagated
+            coVerify {
+                fcmNotificationRepository.sendNotificationToUser(
+                    userId = presidentUserId,
+                    payload = NotificationPayload.Typed.MatchStart("Team A", "Rival", isHome = false),
+                )
+            }
+        }
+
+    @Test
+    fun `start away match stores Firestore notification body in opponent-team order`() =
+        runTest {
+            // Given
+            every {
+                notificationPreferencesRepository.getPreferences(presidentUserId, clubRemoteId)
+            } returns flowOf(UserNotificationPreferences(userId = presidentUserId, globalMatchEvents = true))
+
+            val event = MatchEventNotification.Start("Team A", "Rival", isHome = false)
+
+            // When
+            useCase(event, matchId, teamRemoteId, clubRemoteId)
+
+            // Then: body is "Rival vs Team A" (opponent on the left as local team)
+            coVerify {
+                presidentNotificationRepository.createNotification(
+                    clubId = clubRemoteId,
+                    notification = match { it.body == "Rival vs Team A" },
+                )
+            }
+        }
+
+    @Test
+    fun `goal away match sends FCM payload with teamGoals and opponentGoals not inverted`() =
+        runTest {
+            // Given
+            every {
+                notificationPreferencesRepository.getPreferences(presidentUserId, clubRemoteId)
+            } returns flowOf(UserNotificationPreferences(userId = presidentUserId, globalGoals = true))
+
+            // teamGoals=0, opponentGoals=1 → opponent scored
+            val event = MatchEventNotification.Goal(
+                teamName = "Team A",
+                opponentName = "Rival",
+                teamGoals = 0,
+                opponentGoals = 1,
+                minuteOfPlay = "15",
+                isOpponentGoal = true,
+                isHome = false,
+            )
+
+            // When
+            useCase(event, matchId, teamRemoteId, clubRemoteId)
+
+            // Then: teamGoals/opponentGoals remain as-is; isHome=false propagated
+            coVerify {
+                fcmNotificationRepository.sendNotificationToUser(
+                    userId = presidentUserId,
+                    payload = NotificationPayload.Typed.GoalScored(
+                        teamName = "Team A",
+                        opponentName = "Rival",
+                        teamGoals = 0,
+                        opponentGoals = 1,
+                        minuteOfPlay = "15",
+                        isOpponentGoal = true,
+                        isHome = false,
+                    ),
+                )
+            }
+        }
+
+    @Test
+    fun `goal away match stores Firestore notification body in opponent-team order`() =
+        runTest {
+            // Given
+            every {
+                notificationPreferencesRepository.getPreferences(presidentUserId, clubRemoteId)
+            } returns flowOf(UserNotificationPreferences(userId = presidentUserId, globalGoals = true))
+
+            // teamGoals=0, opponentGoals=1
+            val event = MatchEventNotification.Goal(
+                teamName = "Team A",
+                opponentName = "Rival",
+                teamGoals = 0,
+                opponentGoals = 1,
+                minuteOfPlay = null,
+                isOpponentGoal = true,
+                isHome = false,
+            )
+
+            // When
+            useCase(event, matchId, teamRemoteId, clubRemoteId)
+
+            // Then: body is "Rival 1-0 Team A"
+            coVerify {
+                presidentNotificationRepository.createNotification(
+                    clubId = clubRemoteId,
+                    notification = match { it.body == "Rival 1-0 Team A" },
+                )
+            }
+        }
+
+    @Test
+    fun `end away match sends FCM payload with teamGoals and opponentGoals not inverted`() =
+        runTest {
+            // Given
+            every {
+                notificationPreferencesRepository.getPreferences(presidentUserId, clubRemoteId)
+            } returns flowOf(UserNotificationPreferences(userId = presidentUserId, globalMatchEvents = true))
+
+            // teamGoals=2, opponentGoals=3
+            val event = MatchEventNotification.End(
+                teamName = "Team A",
+                opponent = "Rival",
+                teamGoals = 2,
+                opponentGoals = 3,
+                isHome = false,
+            )
+
+            // When
+            useCase(event, matchId, teamRemoteId, clubRemoteId)
+
+            // Then: teamGoals/opponentGoals remain as-is; isHome=false propagated
+            coVerify {
+                fcmNotificationRepository.sendNotificationToUser(
+                    userId = presidentUserId,
+                    payload = NotificationPayload.Typed.MatchEnd(
+                        teamName = "Team A",
+                        opponent = "Rival",
+                        teamGoals = 2,
+                        opponentGoals = 3,
+                        isHome = false,
+                    ),
+                )
+            }
+        }
+
+    @Test
+    fun `end away match stores Firestore notification title and body in opponent-team order`() =
+        runTest {
+            // Given
+            every {
+                notificationPreferencesRepository.getPreferences(presidentUserId, clubRemoteId)
+            } returns flowOf(UserNotificationPreferences(userId = presidentUserId, globalMatchEvents = true))
+
+            // teamGoals=2, opponentGoals=3 → rival scored more → result display: 3-2
+            val event = MatchEventNotification.End(
+                teamName = "Team A",
+                opponent = "Rival",
+                teamGoals = 2,
+                opponentGoals = 3,
+                isHome = false,
+            )
+
+            // When
+            useCase(event, matchId, teamRemoteId, clubRemoteId)
+
+            // Then: title is "Fin del partido — Rival 3-2 Team A"; body is "Resultado final: 3-2"
+            coVerify {
+                presidentNotificationRepository.createNotification(
+                    clubId = clubRemoteId,
+                    notification = match {
+                        it.title == "Fin del partido — Rival 3-2 Team A" &&
+                            it.body == "Resultado final: 3-2"
+                    },
+                )
+            }
+        }
+
+    @Test
+    fun `start home match payload and notification body remain in team-opponent order`() =
+        runTest {
+            // Given
+            every {
+                notificationPreferencesRepository.getPreferences(presidentUserId, clubRemoteId)
+            } returns flowOf(UserNotificationPreferences(userId = presidentUserId, globalMatchEvents = true))
+
+            val event = MatchEventNotification.Start("Team A", "Rival", isHome = true)
+
+            // When
+            useCase(event, matchId, teamRemoteId, clubRemoteId)
+
+            // Then: for a home match, team comes first
+            coVerify {
+                fcmNotificationRepository.sendNotificationToUser(
+                    userId = presidentUserId,
+                    payload = NotificationPayload.Typed.MatchStart("Team A", "Rival", isHome = true),
+                )
+            }
+            coVerify {
+                presidentNotificationRepository.createNotification(
+                    clubId = clubRemoteId,
+                    notification = match { it.body == "Team A vs Rival" },
+                )
+            }
+        }
 }

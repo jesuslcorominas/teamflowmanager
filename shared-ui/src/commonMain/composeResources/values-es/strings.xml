@@ -492,4 +492,6 @@
     <string name="substitution_discard_reason_in_already_playing">%1$s ya estaba jugando</string>
     <string name="substitution_discard_reason_in_not_in_match">%1$s no est\u00e1 convocado</string>
     <string name="substitution_discard_reason_already_in_batch">%1$s ya estaba en otro cambio de esta tanda</string>
+    <string name="match_home">Local</string>
+    <string name="match_away">Visitante</string>
 </resources>

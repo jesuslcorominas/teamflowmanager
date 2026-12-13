@@ -19,17 +19,20 @@ class GeneralDataChangesTest {
         dateMillis: Long = defaultDate,
         timeMillis: Long? = defaultTime,
         numberOfPeriods: Int = 2,
+        isHome: Boolean = true,
     ) = hasPendingGeneralDataChanges(
         opponent = opponent,
         location = location,
         dateMillis = dateMillis,
         timeMillis = timeMillis,
         numberOfPeriods = numberOfPeriods,
+        isHome = isHome,
         initialOpponent = "",
         initialLocation = "",
         initialDate = null,
         initialTime = null,
         initialNumberOfPeriods = 2,
+        initialIsHome = true,
         defaultDateMillis = defaultDate,
         defaultTimeMillis = defaultTime,
     )
@@ -43,17 +46,20 @@ class GeneralDataChangesTest {
         dateMillis: Long = savedDate,
         timeMillis: Long? = savedTime,
         numberOfPeriods: Int = 4,
+        isHome: Boolean = false,
     ) = hasPendingGeneralDataChanges(
         opponent = opponent,
         location = location,
         dateMillis = dateMillis,
         timeMillis = timeMillis,
         numberOfPeriods = numberOfPeriods,
+        isHome = isHome,
         initialOpponent = "Rival",
         initialLocation = "Campo",
         initialDate = savedDate,
         initialTime = savedTime,
         initialNumberOfPeriods = 4,
+        initialIsHome = false,
         defaultDateMillis = defaultDate,
         defaultTimeMillis = defaultTime,
     )
@@ -70,6 +76,7 @@ class GeneralDataChangesTest {
         assertTrue(newMatch(dateMillis = defaultDate + 1))
         assertTrue(newMatch(timeMillis = defaultTime + 1))
         assertTrue(newMatch(numberOfPeriods = 4))
+        assertTrue(newMatch(isHome = false))
     }
 
     @Test
@@ -84,6 +91,18 @@ class GeneralDataChangesTest {
         assertTrue(existingMatch(dateMillis = savedDate + 1))
         assertTrue(existingMatch(timeMillis = savedTime + 1))
         assertTrue(existingMatch(numberOfPeriods = 2))
+        assertTrue(existingMatch(isHome = true))
+    }
+
+    @Test
+    fun `only changing the home selector counts as a pending change`() {
+        // A new match whose only change is the selector flipped to Away
+        assertTrue(newMatch(isHome = false))
+        // An existing match (saved as away) flipped to Home
+        assertTrue(existingMatch(isHome = true))
+        // Selector unchanged: not a change
+        assertFalse(newMatch(isHome = true))
+        assertFalse(existingMatch(isHome = false))
     }
 
     @Test
@@ -95,11 +114,13 @@ class GeneralDataChangesTest {
                 dateMillis = defaultDate,
                 timeMillis = defaultTime,
                 numberOfPeriods = 2,
+                isHome = true,
                 initialOpponent = "Rival",
                 initialLocation = "Campo",
                 initialDate = null,
                 initialTime = null,
                 initialNumberOfPeriods = 2,
+                initialIsHome = true,
                 defaultDateMillis = defaultDate,
                 defaultTimeMillis = defaultTime,
             )

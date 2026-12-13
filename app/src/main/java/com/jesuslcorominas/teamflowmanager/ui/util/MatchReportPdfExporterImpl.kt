@@ -17,6 +17,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.MatchReportData
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerActivityInterval
 import com.jesuslcorominas.teamflowmanager.domain.model.ScorePoint
 import com.jesuslcorominas.teamflowmanager.domain.model.TimelineEvent
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.domain.utils.MatchReportPdfExporter
 import java.io.File
 import java.io.FileOutputStream
@@ -104,11 +105,12 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
         yPosition = drawLabelValue(canvas, context.getString(R.string.opponent), match.opponent, yPosition)
         yPosition = drawLabelValue(canvas, context.getString(R.string.date_label), dateString, yPosition)
         yPosition = drawLabelValue(canvas, context.getString(R.string.location), match.location, yPosition)
+        val resultOrder = resolveDisplayOrder(match.isHome, match.teamName, match.opponent, match.goals, match.opponentGoals)
         yPosition =
             drawLabelValue(
                 canvas,
                 context.getString(R.string.result_label),
-                context.getString(R.string.match_score, match.goals, match.opponentGoals),
+                context.getString(R.string.match_score, resultOrder.leftGoals, resultOrder.rightGoals),
                 yPosition,
             )
         yPosition += LINE_HEIGHT
@@ -153,6 +155,7 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
                     matchReportData.scoreEvolution,
                     match.teamName,
                     match.opponent,
+                    match.isHome,
                     yPosition,
                 )
             yPosition += LINE_HEIGHT * 2
@@ -195,7 +198,7 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
                     yPosition = MARGIN
                 }
 
-                yPosition = drawTimelineEvent(canvas, event, yPosition)
+                yPosition = drawTimelineEvent(canvas, event, match.isHome, yPosition)
             }
 
             document.finishPage(page)
@@ -280,6 +283,7 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
         scoreEvolution: List<ScorePoint>,
         teamName: String,
         opponentName: String,
+        isHome: Boolean,
         yPosition: Float,
     ): Float {
         // Early return if insufficient data points to draw a meaningful chart
@@ -398,17 +402,21 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
                 style = Paint.Style.FILL
             }
 
-        // Team legend
-        val teamLegendX = MARGIN + 50f
-        legendDotPaint.color = CHART_TEAM_COLOR
-        canvas.drawCircle(teamLegendX, legendY - 3f, 5f, legendDotPaint)
-        canvas.drawText(teamName, teamLegendX + 10f, legendY, legendPaint)
+        // Legend: local team first (left), visitor team second (right)
+        val leftLegendX = MARGIN + 50f
+        val rightLegendX = PAGE_WIDTH / 2 + 50f
+        val leftColor = if (isHome) CHART_TEAM_COLOR else CHART_OPPONENT_COLOR
+        val rightColor = if (isHome) CHART_OPPONENT_COLOR else CHART_TEAM_COLOR
+        val leftName = if (isHome) teamName else opponentName
+        val rightName = if (isHome) opponentName else teamName
 
-        // Opponent legend
-        val opponentLegendX = PAGE_WIDTH / 2 + 50f
-        legendDotPaint.color = CHART_OPPONENT_COLOR
-        canvas.drawCircle(opponentLegendX, legendY - 3f, 5f, legendDotPaint)
-        canvas.drawText(opponentName, opponentLegendX + 10f, legendY, legendPaint)
+        legendDotPaint.color = leftColor
+        canvas.drawCircle(leftLegendX, legendY - 3f, 5f, legendDotPaint)
+        canvas.drawText(leftName, leftLegendX + 10f, legendY, legendPaint)
+
+        legendDotPaint.color = rightColor
+        canvas.drawCircle(rightLegendX, legendY - 3f, 5f, legendDotPaint)
+        canvas.drawText(rightName, rightLegendX + 10f, legendY, legendPaint)
 
         return chartBottom + LINE_HEIGHT * 1.5f
     }
@@ -549,10 +557,11 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
     private fun drawTimelineEvent(
         canvas: Canvas,
         event: TimelineEvent,
+        isHome: Boolean,
         yPosition: Float,
     ): Float {
         val timeText = formatTimeMinutes(event.matchElapsedTimeMillis)
-        val eventText = getTimelineEventText(event)
+        val eventText = getTimelineEventText(event, isHome)
         val eventColor = getTimelineEventColor(event)
 
         // Draw time badge
@@ -653,7 +662,10 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
         }
     }
 
-    private fun getTimelineEventText(event: TimelineEvent): String {
+    private fun getTimelineEventText(
+        event: TimelineEvent,
+        isHome: Boolean,
+    ): String {
         return when (event) {
             is TimelineEvent.StartingLineup -> {
                 val playerNames =
@@ -664,7 +676,8 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
                 "${context.getString(R.string.timeline_starting_lineup)}: $playerNames$suffix"
             }
             is TimelineEvent.GoalScored -> {
-                val scoreText = "(${event.teamScore}-${event.opponentScore})"
+                val order = resolveDisplayOrder(isHome, "", "", event.teamScore, event.opponentScore)
+                val scoreText = "(${order.leftGoals}-${order.rightGoals})"
                 if (event.isOpponentGoal) {
                     "${context.getString(R.string.timeline_opponent_goal)} $scoreText"
                 } else {

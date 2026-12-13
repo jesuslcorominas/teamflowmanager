@@ -27,9 +27,18 @@ sealed class NotificationPayload {
                 )
         }
 
-        data class MatchStart(val teamName: String, val opponent: String) : Typed() {
+        data class MatchStart(
+            val teamName: String,
+            val opponent: String,
+            val isHome: Boolean = true,
+        ) : Typed() {
             override val type = NotificationType.MATCH_START
-            override val params = mapOf("teamName" to teamName, "opponent" to opponent)
+            override val params =
+                mapOf(
+                    "teamName" to teamName,
+                    "opponent" to opponent,
+                    "isHome" to isHome.toString(),
+                )
         }
 
         data class MatchEnd(
@@ -37,6 +46,7 @@ sealed class NotificationPayload {
             val opponent: String,
             val teamGoals: Int,
             val opponentGoals: Int,
+            val isHome: Boolean = true,
         ) : Typed() {
             override val type = NotificationType.MATCH_END
             override val params =
@@ -45,6 +55,7 @@ sealed class NotificationPayload {
                     "opponent" to opponent,
                     "teamGoals" to teamGoals.toString(),
                     "opponentGoals" to opponentGoals.toString(),
+                    "isHome" to isHome.toString(),
                 )
         }
 
@@ -55,6 +66,7 @@ sealed class NotificationPayload {
             val opponentGoals: Int,
             val minuteOfPlay: String?,
             val isOpponentGoal: Boolean,
+            val isHome: Boolean = true,
         ) : Typed() {
             override val type = NotificationType.GOAL
             override val params =
@@ -64,6 +76,7 @@ sealed class NotificationPayload {
                     put("teamGoals", teamGoals.toString())
                     put("opponentGoals", opponentGoals.toString())
                     put("isOpponentGoal", isOpponentGoal.toString())
+                    put("isHome", isHome.toString())
                     minuteOfPlay?.let { put("minuteOfPlay", it) }
                 }
         }

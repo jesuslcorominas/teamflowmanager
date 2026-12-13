@@ -110,7 +110,7 @@ class MatchViewModel internal constructor(
                         scope = viewModelScope,
                         team = teamFlow.value,
                         matchId = started.id,
-                    ) { MatchEventNotification.Start(started.teamName, started.opponent) }
+                    ) { MatchEventNotification.Start(started.teamName, started.opponent, started.isHome) }
                 }
             }
         }
@@ -146,7 +146,13 @@ class MatchViewModel internal constructor(
                         team = teamFlow.value,
                         matchId = finishedMatch.id,
                     ) {
-                        MatchEventNotification.End(finishedMatch.teamName, finishedMatch.opponent, finishedMatch.goals, finishedMatch.opponentGoals)
+                        MatchEventNotification.End(
+                            finishedMatch.teamName,
+                            finishedMatch.opponent,
+                            finishedMatch.goals,
+                            finishedMatch.opponentGoals,
+                            finishedMatch.isHome,
+                        )
                     }
                 }
 

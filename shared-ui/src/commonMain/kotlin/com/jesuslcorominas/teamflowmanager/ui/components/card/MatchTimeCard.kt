@@ -36,6 +36,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchPeriod
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
 import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.ui.components.AppTitle
 import com.jesuslcorominas.teamflowmanager.ui.components.TitleSize
 import com.jesuslcorominas.teamflowmanager.ui.components.form.AnimatedText
@@ -116,6 +117,7 @@ fun MatchTimeCard(
                         opponent = match.opponent,
                         goals = match.goals,
                         opponentGoals = match.opponentGoals,
+                        isHome = match.isHome,
                         expanded = expanded,
                         onClick = onScoreBoardClick,
                     )
@@ -260,9 +262,12 @@ private fun ScoreBoard(
     opponent: String,
     goals: Int,
     opponentGoals: Int,
+    isHome: Boolean = true,
     expanded: Boolean,
     onClick: (() -> Unit)? = null,
 ) {
+    val order = resolveDisplayOrder(isHome, teamName, opponent, goals, opponentGoals)
+    val leftIsOpponent = !isHome
     val clickModifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier
     Row(
         modifier = Modifier.fillMaxWidth().then(clickModifier),
@@ -271,8 +276,9 @@ private fun ScoreBoard(
     ) {
         TeamScore(
             modifier = Modifier.weight(1F),
-            teamName = teamName,
-            goalsCount = goals,
+            teamName = order.leftName,
+            goalsCount = order.leftGoals,
+            isOpponent = leftIsOpponent,
             expanded = expanded,
         )
 
@@ -291,9 +297,9 @@ private fun ScoreBoard(
 
         TeamScore(
             modifier = Modifier.weight(1F),
-            teamName = opponent,
-            goalsCount = opponentGoals,
-            isOpponent = true,
+            teamName = order.rightName,
+            goalsCount = order.rightGoals,
+            isOpponent = !leftIsOpponent,
             expanded = expanded,
         )
     }

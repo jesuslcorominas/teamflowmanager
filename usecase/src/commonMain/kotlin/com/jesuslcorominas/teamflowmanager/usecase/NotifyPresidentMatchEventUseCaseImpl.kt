@@ -4,6 +4,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.NotificationEventType
 import com.jesuslcorominas.teamflowmanager.domain.model.NotificationPayload
 import com.jesuslcorominas.teamflowmanager.domain.model.NotificationType
 import com.jesuslcorominas.teamflowmanager.domain.model.PresidentNotification
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.domain.usecase.MatchEventNotification
 import com.jesuslcorominas.teamflowmanager.domain.usecase.NotifyPresidentMatchEventUseCase
 import com.jesuslcorominas.teamflowmanager.usecase.repository.ClubRepository
@@ -61,25 +62,44 @@ internal class NotifyPresidentMatchEventUseCaseImpl(
     ): PresidentNotification {
         val (type, title, body) =
             when (event) {
-                is MatchEventNotification.Start ->
+                is MatchEventNotification.Start -> {
+                    val order = resolveDisplayOrder(event.isHome, event.teamName, event.opponent, 0, 0)
                     Triple(
                         NotificationType.MATCH_START,
                         "Comienza el partido de ${event.teamName}",
-                        "${event.teamName} vs ${event.opponent}",
+                        "${order.leftName} vs ${order.rightName}",
                     )
-                is MatchEventNotification.End ->
+                }
+                is MatchEventNotification.End -> {
+                    val order =
+                        resolveDisplayOrder(
+                            event.isHome,
+                            event.teamName,
+                            event.opponent,
+                            event.teamGoals,
+                            event.opponentGoals,
+                        )
                     Triple(
                         NotificationType.MATCH_END,
-                        "Fin del partido — ${event.teamName} ${event.teamGoals}-${event.opponentGoals} ${event.opponent}",
-                        "Resultado final: ${event.teamGoals}-${event.opponentGoals}",
+                        "Fin del partido — ${order.leftName} ${order.leftGoals}-${order.rightGoals} ${order.rightName}",
+                        "Resultado final: ${order.leftGoals}-${order.rightGoals}",
                     )
+                }
                 is MatchEventNotification.Goal -> {
+                    val order =
+                        resolveDisplayOrder(
+                            event.isHome,
+                            event.teamName,
+                            event.opponentName,
+                            event.teamGoals,
+                            event.opponentGoals,
+                        )
                     val scoringTeam = if (event.isOpponentGoal) event.opponentName else event.teamName
                     val minute = event.minuteOfPlay?.let { " (min. $it')" } ?: ""
                     Triple(
                         NotificationType.GOAL,
                         "Gol de $scoringTeam$minute",
-                        "${event.teamName} ${event.teamGoals}-${event.opponentGoals} ${event.opponentName}",
+                        "${order.leftName} ${order.leftGoals}-${order.rightGoals} ${order.rightName}",
                     )
                 }
             }
@@ -97,9 +117,15 @@ internal class NotifyPresidentMatchEventUseCaseImpl(
     private fun buildPayload(event: MatchEventNotification): NotificationPayload =
         when (event) {
             is MatchEventNotification.Start ->
-                NotificationPayload.Typed.MatchStart(event.teamName, event.opponent)
+                NotificationPayload.Typed.MatchStart(event.teamName, event.opponent, event.isHome)
             is MatchEventNotification.End ->
-                NotificationPayload.Typed.MatchEnd(event.teamName, event.opponent, event.teamGoals, event.opponentGoals)
+                NotificationPayload.Typed.MatchEnd(
+                    event.teamName,
+                    event.opponent,
+                    event.teamGoals,
+                    event.opponentGoals,
+                    event.isHome,
+                )
             is MatchEventNotification.Goal ->
                 NotificationPayload.Typed.GoalScored(
                     teamName = event.teamName,
@@ -108,6 +134,7 @@ internal class NotifyPresidentMatchEventUseCaseImpl(
                     opponentGoals = event.opponentGoals,
                     minuteOfPlay = event.minuteOfPlay,
                     isOpponentGoal = event.isOpponentGoal,
+                    isHome = event.isHome,
                 )
         }
 }

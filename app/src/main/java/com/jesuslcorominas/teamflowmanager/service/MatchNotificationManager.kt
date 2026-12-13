@@ -11,6 +11,7 @@ import com.jesuslcorominas.teamflowmanager.R
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
 import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 
 class MatchNotificationManager(private val context: Context) {
     private val notificationManager: NotificationManager =
@@ -39,13 +40,11 @@ class MatchNotificationManager(private val context: Context) {
     ): android.app.Notification {
         val contentIntent = createContentIntent(match.id)
 
-        // Show score in title
-        val title =
-            context.getString(
-                R.string.match_score,
-                match.goals,
-                match.opponentGoals,
-            ) + " - " + match.opponent
+        // Show score in title in home-away order, with the opponent name on its own side
+        val scoreOrder =
+            resolveDisplayOrder(match.isHome, match.teamName, match.opponent, match.goals, match.opponentGoals)
+        val score = context.getString(R.string.match_score, scoreOrder.leftGoals, scoreOrder.rightGoals)
+        val title = if (match.isHome) "$score - ${match.opponent}" else "${match.opponent} - $score"
 
         val periodName = getPeriodName(match)
 

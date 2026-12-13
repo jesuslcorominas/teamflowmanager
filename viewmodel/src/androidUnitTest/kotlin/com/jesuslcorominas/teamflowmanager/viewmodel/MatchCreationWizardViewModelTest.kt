@@ -557,6 +557,70 @@ class MatchCreationWizardViewModelTest {
         assertTrue(viewModel.hasUnsavedChanges())
     }
 
+    @Test
+    fun `hasUnsavedChanges in create mode returns true when only the home selector was chosen`() =
+        runTest(testDispatcher) {
+            // Given
+            viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.setIsHome(false)
+
+            // Then
+            assertTrue(viewModel.hasUnsavedChanges())
+        }
+
+    @Test
+    fun `hasUnsavedChanges in edit mode returns true when only isHome changed`() = runTest(testDispatcher) {
+        // Given
+        val matchId = "55"
+        val match = Match(
+            id = matchId,
+            teamName = "Team",
+            opponent = "Same",
+            location = "Same",
+            periodType = PeriodType.HALF_TIME,
+            captainId = "1",
+            isHome = true,
+        )
+        coEvery { getMatchByIdUseCase.invoke(matchId) } returns flowOf(match)
+        viewModel = createViewModel(matchId)
+        advanceUntilIdle()
+
+        // When
+        viewModel.setIsHome(false)
+
+        // Then
+        assertTrue(viewModel.hasUnsavedChanges())
+    }
+
+    @Test
+    fun `hasUnsavedChanges in edit mode returns false when isHome is set back to its saved value`() =
+        runTest(testDispatcher) {
+            // Given
+            val matchId = "55"
+            val match = Match(
+                id = matchId,
+                teamName = "Team",
+                opponent = "Same",
+                location = "Same",
+                periodType = PeriodType.HALF_TIME,
+                captainId = "1",
+                isHome = false,
+            )
+            coEvery { getMatchByIdUseCase.invoke(matchId) } returns flowOf(match)
+            viewModel = createViewModel(matchId)
+            advanceUntilIdle()
+
+            // When
+            viewModel.setIsHome(true)
+            viewModel.setIsHome(false)
+
+            // Then
+            assertFalse(viewModel.hasUnsavedChanges())
+        }
+
     // ── requestBack / exitDialog ──────────────────────────────────────────────
 
     @Test
@@ -1398,5 +1462,163 @@ class MatchCreationWizardViewModelTest {
         // Then
         assertTrue(navigatedBack)
         assertFalse(viewModel.showExitDialog.value)
+    }
+
+    // ── isHome selector ───────────────────────────────────────────────────────
+
+    private fun givenTeamWithHomeGround(homeGround: String) {
+        val mockTeam = mockk<com.jesuslcorominas.teamflowmanager.domain.model.Team>()
+        every { mockTeam.teamType } returns com.jesuslcorominas.teamflowmanager.domain.model.TeamType.FOOTBALL_5
+        every { mockTeam.clubId } returns "club-hg"
+        coEvery { getClubByIdUseCase.invoke("club-hg") } returns mockk {
+            every { this@mockk.homeGround } returns homeGround
+        }
+        every { getTeamUseCase.invoke() } returns flowOf(mockTeam)
+    }
+
+    @Test
+    fun `isHome stays true after team load when club has homeGround and location is still empty`() =
+        runTest(testDispatcher) {
+            // Given - club with homeGround, no location entered yet
+            givenTeamWithHomeGround("Campo Municipal")
+
+            // When
+            viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            assertEquals("Campo Municipal", viewModel.homeGround.value)
+            assertTrue(viewModel.isHome.value)
+            assertFalse(viewModel.isHomeLocked())
+        }
+
+    @Test
+    fun `location matching homeGround after normalization sets isHome to true`() = runTest(testDispatcher) {
+        // Given
+        givenTeamWithHomeGround("Campo Municipal")
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // When - location matches ignoring case and extra spaces
+        viewModel.setGeneralData("Opponent", "  campo   MUNICIPAL ", null, null, 2)
+
+        // Then
+        assertTrue(viewModel.isHome.value)
+    }
+
+    @Test
+    fun `location not matching homeGround sets isHome to false`() = runTest(testDispatcher) {
+        // Given
+        givenTeamWithHomeGround("Campo Municipal")
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // When - different location
+        viewModel.setGeneralData("Opponent", "Pabellón Norte", null, null, 2)
+
+        // Then
+        assertFalse(viewModel.isHome.value)
+    }
+
+    @Test
+    fun `null homeGround always gives isHome true regardless of location`() = runTest(testDispatcher) {
+        // Given - team has no club, so homeGround stays null
+        every { getTeamUseCase.invoke() } returns flowOf(null)
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // When
+        viewModel.setGeneralData("Opponent", "Any Location", null, null, 2)
+
+        // Then
+        assertTrue(viewModel.isHome.value)
+    }
+
+    @Test
+    fun `manual setIsHome is preserved when location later matches homeGround`() = runTest(testDispatcher) {
+        // Given
+        givenTeamWithHomeGround("Campo Municipal")
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // When - user explicitly picks away, then location changes to match homeGround
+        viewModel.setIsHome(false)
+        viewModel.setGeneralData("Opponent", "Campo Municipal", null, null, 2)
+
+        // Then - manual choice wins, and the value is locked
+        assertFalse(viewModel.isHome.value)
+        assertTrue(viewModel.isHomeLocked())
+    }
+
+    @Test
+    fun `edit mode loads isHome from match and locks it even when location matches homeGround`() =
+        runTest(testDispatcher) {
+            // Given - match saved as away; location coincidentally matches the home ground
+            val matchId = "edit-away"
+            val existingMatch = Match(
+                id = matchId,
+                teamName = "Team",
+                opponent = "Rival",
+                location = "Campo Municipal",
+                periodType = PeriodType.HALF_TIME,
+                isHome = false,
+            )
+            coEvery { getMatchByIdUseCase.invoke(matchId) } returns flowOf(existingMatch)
+            givenTeamWithHomeGround("Campo Municipal")
+
+            // When
+            viewModel = createViewModel(matchId)
+            advanceUntilIdle()
+
+            // Then - saved value wins, locked from recalculation
+            assertFalse(viewModel.isHome.value)
+            assertTrue(viewModel.isHomeLocked())
+
+            // And a subsequent setGeneralData does not flip it
+            viewModel.setGeneralData("Rival", "Campo Municipal", null, null, 2)
+            assertFalse(viewModel.isHome.value)
+        }
+
+    @Test
+    fun `buildMatch reflects the current isHome value`() = runTest(testDispatcher) {
+        // Given
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.setIsHome(false)
+
+        // When
+        val skeleton = viewModel.buildMatch()
+
+        // Then
+        assertFalse(skeleton.isHome)
+    }
+
+    @Test
+    fun `updateMatch passes current isHome to updateMatchUseCase`() = runTest(testDispatcher) {
+        // Given
+        val matchId = "upd-away"
+        val existingMatch = Match(
+            id = matchId,
+            teamName = "Team",
+            opponent = "Rival",
+            location = "Stadium",
+            periodType = PeriodType.HALF_TIME,
+            isHome = true,
+        )
+        coEvery { getMatchByIdUseCase.invoke(matchId) } returns flowOf(existingMatch)
+        val matchSlot = slot<Match>()
+        coEvery { updateMatchUseCase.invoke(capture(matchSlot)) } just runs
+        viewModel = createViewModel(matchId)
+        advanceUntilIdle()
+
+        // Switch to away explicitly
+        viewModel.setIsHome(false)
+
+        // When
+        viewModel.updateMatch()
+        advanceUntilIdle()
+
+        // Then
+        assertFalse(matchSlot.captured.isHome)
     }
 }

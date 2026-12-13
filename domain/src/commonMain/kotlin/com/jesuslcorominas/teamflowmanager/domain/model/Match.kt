@@ -27,6 +27,7 @@ data class Match(
             )
         },
     val lastCompletedOperationId: String? = null,
+    val isHome: Boolean = true,
 ) {
     fun canPause(): Boolean {
         return pauseCount < periodType.numberOfPeriods - 1

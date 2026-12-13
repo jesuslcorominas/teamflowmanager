@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.jesuslcorominas.teamflowmanager.domain.model.computeIsHomeDefault
 import com.jesuslcorominas.teamflowmanager.ui.components.form.AppTextField
 import com.jesuslcorominas.teamflowmanager.ui.theme.TFMSpacing
 import com.jesuslcorominas.teamflowmanager.ui.util.DateFormatter
@@ -67,8 +69,10 @@ import teamflowmanager.shared_ui.generated.resources.fixed_period_format
 import teamflowmanager.shared_ui.generated.resources.four_quarters
 import teamflowmanager.shared_ui.generated.resources.location
 import teamflowmanager.shared_ui.generated.resources.location_required
+import teamflowmanager.shared_ui.generated.resources.match_away
 import teamflowmanager.shared_ui.generated.resources.match_date
 import teamflowmanager.shared_ui.generated.resources.match_date_required
+import teamflowmanager.shared_ui.generated.resources.match_home
 import teamflowmanager.shared_ui.generated.resources.match_time
 import teamflowmanager.shared_ui.generated.resources.match_time_required
 import teamflowmanager.shared_ui.generated.resources.next
@@ -94,6 +98,9 @@ fun GeneralDataStep(
     homeGround: String? = null,
     periodTypeSelectable: Boolean = true,
     periodDurationMinutes: Int = 25,
+    initialIsHome: Boolean = true,
+    initialIsHomeManuallySet: Boolean = false,
+    onIsHomeChanged: (Boolean) -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -130,6 +137,11 @@ fun GeneralDataStep(
     var locationError by remember { mutableStateOf<String?>(null) }
     var dateError by remember { mutableStateOf<String?>(null) }
     var timeError by remember { mutableStateOf<String?>(null) }
+
+    var isHome by remember { mutableStateOf(initialIsHome) }
+    // True once the user explicitly taps a chip (or the value was loaded from a saved match).
+    // Prevents location changes from overriding the choice.
+    var isHomeManuallySet by remember { mutableStateOf(initialIsHomeManuallySet) }
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -198,6 +210,9 @@ fun GeneralDataStep(
                 onValueChange = {
                     location = it
                     locationError = null
+                    if (!isHomeManuallySet) {
+                        isHome = computeIsHomeDefault(it, homeGround)
+                    }
                 },
                 label = { Text(stringResource(Res.string.location)) },
                 isError = locationError != null,
@@ -221,8 +236,37 @@ fun GeneralDataStep(
                         location = homeGround
                         locationError = null
                         focusManager.clearFocus()
+                        if (!isHomeManuallySet) {
+                            isHome = computeIsHomeDefault(homeGround, homeGround)
+                        }
                     },
                     label = { Text(homeGround) },
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TFMSpacing.spacing02),
+            ) {
+                FilterChip(
+                    selected = isHome,
+                    onClick = {
+                        isHome = true
+                        isHomeManuallySet = true
+                        onIsHomeChanged(true)
+                    },
+                    label = { Text(stringResource(Res.string.match_home)) },
+                    modifier = Modifier.weight(1f),
+                )
+                FilterChip(
+                    selected = !isHome,
+                    onClick = {
+                        isHome = false
+                        isHomeManuallySet = true
+                        onIsHomeChanged(false)
+                    },
+                    label = { Text(stringResource(Res.string.match_away)) },
+                    modifier = Modifier.weight(1f),
                 )
             }
 
@@ -361,11 +405,13 @@ fun GeneralDataStep(
                             dateMillis = selectedDateMillis,
                             timeMillis = selectedTimeMillis,
                             numberOfPeriods = numberOfPeriods,
+                            isHome = isHome,
                             initialOpponent = initialOpponent,
                             initialLocation = initialLocation,
                             initialDate = initialDate,
                             initialTime = initialTime,
                             initialNumberOfPeriods = initialNumberOfPeriods,
+                            initialIsHome = initialIsHome,
                             defaultDateMillis = defaultDateMillis,
                             defaultTimeMillis = defaultTimeMillis,
                         ),

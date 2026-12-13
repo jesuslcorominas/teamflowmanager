@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
+import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.ui.components.card.AppCard
 import com.jesuslcorominas.teamflowmanager.ui.util.formatTime
 import org.jetbrains.compose.resources.stringResource
@@ -55,6 +56,14 @@ fun LiveMatchCard(
             }
         } ?: ""
     val elapsedMillis = match.getTotalElapsed(currentTime)
+    val order =
+        resolveDisplayOrder(
+            isHome = match.isHome,
+            teamName = match.teamName,
+            opponent = match.opponent,
+            goals = match.goals,
+            opponentGoals = match.opponentGoals,
+        )
 
     AppCard(modifier = modifier.clickable { onNavigateToDetail() }) {
         Column(
@@ -89,7 +98,7 @@ fun LiveMatchCard(
                 }
             }
             Text(
-                text = "${match.goals} – ${match.opponentGoals}",
+                text = "${order.leftGoals} – ${order.rightGoals}",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )

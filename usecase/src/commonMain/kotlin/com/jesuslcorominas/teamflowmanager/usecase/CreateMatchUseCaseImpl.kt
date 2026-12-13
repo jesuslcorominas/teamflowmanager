@@ -39,5 +39,6 @@ private fun SkeletonMatch.toMatch(team: Team): Match {
         captainId = this.captainId,
         startingLineupIds = this.startingLineupIds,
         periods = MatchPeriodRules.buildPeriods(team.teamType, periodType),
+        isHome = this.isHome,
     )
 }
