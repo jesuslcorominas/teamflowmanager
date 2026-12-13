@@ -236,6 +236,27 @@ class GetExportDataUseCaseTest {
         assertEquals(0.0, result.playerStats[0].totalTimeMinutes, 0.001)
     }
 
+    @Test
+    fun `givenFinishedMatchWithIsHomeFalse_whenInvoke_thenMatchExportResultPreservesIsHomeAndGoalsWithoutInversion`() = runTest {
+        // Given: an away match with teamGoals=2, opponentGoals=1
+        val awayMatch = createFinishedMatch("away-1").copy(isHome = false, goals = 2, opponentGoals = 1)
+
+        every { playerRepository.getAllPlayers() } returns flowOf(emptyList())
+        every { matchRepository.getAllMatches() } returns flowOf(listOf(awayMatch))
+        every { playerTimeHistoryRepository.getAllPlayerTimeHistory() } returns flowOf(emptyList())
+        every { goalRepository.getAllTeamGoals() } returns flowOf(emptyList())
+
+        // When
+        val result = useCase.invoke().first()
+
+        // Then: isHome is propagated as-is; teamGoals/opponentGoals are NOT inverted
+        assertEquals(1, result.matchResults.size)
+        val exportResult = result.matchResults[0]
+        assertEquals(false, exportResult.match.isHome)
+        assertEquals(2, exportResult.teamGoals)
+        assertEquals(1, exportResult.opponentGoals)
+    }
+
     private fun createPlayer(id: String) = Player(
         id = id,
         firstName = "Player",
