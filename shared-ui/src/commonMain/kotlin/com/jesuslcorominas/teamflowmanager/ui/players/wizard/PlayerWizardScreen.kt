@@ -9,6 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.jesuslcorominas.teamflowmanager.domain.analytics.ScreenName
 import com.jesuslcorominas.teamflowmanager.ui.analytics.TrackScreenView
@@ -59,14 +62,21 @@ fun PlayerWizardScreen(
         wizardViewModel.resetStep()
     }
 
-    AppBackHandler {
-        wizardViewModel.requestBack(onNavigateBack)
+    var hasPendingChanges by remember { mutableStateOf(false) }
+    val onBack = {
+        wizardViewModel.requestBack(
+            onNavigateBack,
+            // The flag outlives the first step, and later steps must rely on the ViewModel alone.
+            hasPendingStepChanges = currentStep == PlayerWizardStep.PLAYER_DATA && hasPendingChanges,
+        )
     }
+
+    AppBackHandler(onBack = onBack)
 
     // iOS draws the back arrow in its own row so the step title starts below it (#515).
     // On Android IosBackButton emits nothing, so the content Box takes the full height as before.
     Column(modifier = Modifier.fillMaxSize()) {
-        IosBackButton(onBack = { wizardViewModel.requestBack(onNavigateBack) })
+        IosBackButton(onBack = onBack)
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             when (uiState) {
                 is PlayerWizardUiState.Loading -> Loading()
@@ -98,7 +108,8 @@ fun PlayerWizardScreen(
                                         wizardViewModel.setPlayerData(firstName, lastName, number, isCaptain, imageUri)
                                     },
                                     onNext = { wizardViewModel.goToNextStep() },
-                                    onCancel = { hasPendingChanges -> wizardViewModel.requestBack(onNavigateBack, hasPendingChanges) },
+                                    onCancel = { pendingChanges -> wizardViewModel.requestBack(onNavigateBack, pendingChanges) },
+                                    onPendingChangesChange = { hasPendingChanges = it },
                                     modifier =
                                         Modifier
                                             .weight(1f)

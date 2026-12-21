@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +72,7 @@ actual fun PlayerDataStep(
     onDataChanged: (String, String, String, Boolean, String?) -> Unit,
     onNext: () -> Unit,
     onCancel: (hasPendingChanges: Boolean) -> Unit,
+    onPendingChangesChange: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -102,6 +104,20 @@ actual fun PlayerDataStep(
             onNext()
         }
     }
+
+    // These edits only reach the ViewModel on "Next", so the screen needs them for back navigation.
+    val hasPendingChanges =
+        hasPendingPlayerDataChanges(
+            firstName = firstName,
+            lastName = lastName,
+            number = number,
+            isCaptain = isCaptain,
+            initialFirstName = initialFirstName,
+            initialLastName = initialLastName,
+            initialNumber = initialNumber,
+            initialIsCaptain = initialIsCaptain,
+        )
+    LaunchedEffect(hasPendingChanges) { onPendingChangesChange(hasPendingChanges) }
 
     Column(
         modifier =
@@ -233,20 +249,7 @@ actual fun PlayerDataStep(
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(
-                onClick = {
-                    onCancel(
-                        hasPendingPlayerDataChanges(
-                            firstName = firstName,
-                            lastName = lastName,
-                            number = number,
-                            isCaptain = isCaptain,
-                            initialFirstName = initialFirstName,
-                            initialLastName = initialLastName,
-                            initialNumber = initialNumber,
-                            initialIsCaptain = initialIsCaptain,
-                        ),
-                    )
-                },
+                onClick = { onCancel(hasPendingChanges) },
             ) { Text(stringResource(Res.string.cancel)) }
             Button(onClick = validateAndNext, enabled = !isValidatingNumber) { Text(stringResource(Res.string.next)) }
         }

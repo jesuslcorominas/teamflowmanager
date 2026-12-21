@@ -58,6 +58,7 @@ kotlin {
             dependencies {
                 implementation(libs.robolectric)
                 implementation(libs.androidx.compose.ui.test.manifest.kmp)
+                implementation(libs.mockk)
             }
         }
         val iosTest by creating {
