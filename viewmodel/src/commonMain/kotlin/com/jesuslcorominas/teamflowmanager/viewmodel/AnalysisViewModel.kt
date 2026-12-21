@@ -6,6 +6,7 @@ import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsEvent
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
+import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerGoalStats
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerTimeStats
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ExportToPdfUseCase
@@ -13,11 +14,19 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.GetExportDataUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerGoalStatsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerTimeStatsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetTeamUseCase
+import com.jesuslcorominas.teamflowmanager.domain.utils.TimeProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 
 class AnalysisViewModel(
     private val getPlayerTimeStats: GetPlayerTimeStatsUseCase,
@@ -27,6 +36,8 @@ class AnalysisViewModel(
     private val exportToPdf: ExportToPdfUseCase,
     private val analyticsTracker: AnalyticsTracker,
     private val crashReporter: CrashReporter,
+    private val timeProvider: TimeProvider,
+    private val timeZoneProvider: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<AnalysisUiState>(AnalysisUiState.Loading)
     val uiState: StateFlow<AnalysisUiState> = _uiState.asStateFlow()
@@ -34,12 +45,14 @@ class AnalysisViewModel(
     private val _selectedTab = MutableStateFlow(AnalysisTab.TIMES)
     val selectedTab: StateFlow<AnalysisTab> = _selectedTab.asStateFlow()
 
+    private val _periodSelection = MutableStateFlow(AnalysisPeriodSelection())
+    val periodSelection: StateFlow<AnalysisPeriodSelection> = _periodSelection.asStateFlow()
+
     private val _exportState = MutableStateFlow<ExportState>(ExportState.Idle)
     val exportState: StateFlow<ExportState> = _exportState.asStateFlow()
 
     init {
-        loadPlayerTimeStats()
-        loadPlayerGoalStats()
+        loadStats()
     }
 
     fun selectTab(tab: AnalysisTab) {
@@ -54,14 +67,23 @@ class AnalysisViewModel(
         )
     }
 
+    fun selectPeriod(period: AnalysisPeriod) {
+        _periodSelection.value =
+            AnalysisPeriodSelection(
+                period = period,
+                dateRange = period.toDateRange(timeProvider.getCurrentTime(), timeZoneProvider()),
+            )
+    }
+
     fun requestExport() {
+        val dateRange = _periodSelection.value.dateRange
         viewModelScope.launch {
             try {
                 crashReporter.log("Requesting player stats export")
                 _exportState.value = ExportState.Loading
                 val team = getTeam().firstOrNull()
                 val teamName = team?.name ?: "Mi Equipo"
-                val exportData = getExportData().firstOrNull()
+                val exportData = getExportData(dateRange).firstOrNull()
 
                 if (exportData != null) {
                     val uri = exportToPdf(exportData, teamName)
@@ -93,33 +115,35 @@ class AnalysisViewModel(
         _exportState.value = ExportState.Idle
     }
 
-    private fun loadPlayerTimeStats() {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun loadStats() {
         viewModelScope.launch {
-            getPlayerTimeStats().collect { stats ->
-                _uiState.value =
-                    if (stats.isEmpty()) {
-                        AnalysisUiState.Empty
-                    } else {
-                        (_uiState.value as? AnalysisUiState.Success)?.copy(playerTimeStats = stats)
-                            ?: AnalysisUiState.Success(playerTimeStats = stats, playerGoalStats = emptyList())
-                    }
-            }
+            _periodSelection
+                .flatMapLatest { selection -> statsState(selection.dateRange) }
+                .collect { _uiState.value = it }
         }
     }
 
-    private fun loadPlayerGoalStats() {
-        viewModelScope.launch {
-            getPlayerGoalStats().collect { stats ->
-                val currentState = _uiState.value
-                _uiState.value =
-                    when (currentState) {
-                        is AnalysisUiState.Success -> currentState.copy(playerGoalStats = stats)
-                        else -> AnalysisUiState.Success(playerTimeStats = emptyList(), playerGoalStats = stats)
-                    }
-            }
+    private fun statsState(dateRange: DateRange): Flow<AnalysisUiState> =
+        combine(getPlayerTimeStats(dateRange), getPlayerGoalStats(dateRange)) { timeStats, goalStats ->
+            AnalysisUiState.Success(
+                playerTimeStats = timeStats,
+                playerGoalStats = goalStats,
+                hasNoTimesInPeriod = !dateRange.isUnbounded && timeStats.all { it.totalTimeMinutes == 0.0 },
+                hasNoGoalsInPeriod = !dateRange.isUnbounded && goalStats.all { it.totalGoals == 0 },
+            )
+        }.onStart<AnalysisUiState> {
+            emit(AnalysisUiState.Loading)
+        }.catch { e ->
+            crashReporter.recordException(e)
+            emit(AnalysisUiState.Error)
         }
-    }
 }
+
+data class AnalysisPeriodSelection(
+    val period: AnalysisPeriod = AnalysisPeriod.All,
+    val dateRange: DateRange = DateRange.ALL,
+)
 
 enum class AnalysisTab {
     TIMES,
@@ -129,11 +153,13 @@ enum class AnalysisTab {
 sealed interface AnalysisUiState {
     data object Loading : AnalysisUiState
 
-    data object Empty : AnalysisUiState
+    data object Error : AnalysisUiState
 
     data class Success(
         val playerTimeStats: List<PlayerTimeStats>,
         val playerGoalStats: List<PlayerGoalStats>,
+        val hasNoTimesInPeriod: Boolean = false,
+        val hasNoGoalsInPeriod: Boolean = false,
     ) : AnalysisUiState
 }
 
