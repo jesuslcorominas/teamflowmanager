@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
 import com.jesuslcorominas.teamflowmanager.domain.model.ExportData
 import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
 import com.jesuslcorominas.teamflowmanager.domain.utils.PdfExporter
@@ -66,6 +67,8 @@ class PdfExporterImpl(private val context: Context) : PdfExporter {
                 dateFormat.format(Date()),
             )
         yPosition = drawText(canvas, dateString, yPosition, BODY_SIZE, Paint.Align.CENTER)
+        yPosition += LINE_HEIGHT
+        yPosition = drawText(canvas, periodText(exportData.dateRange, dateFormat), yPosition, BODY_SIZE, Paint.Align.CENTER)
         yPosition += LINE_HEIGHT * 2
 
         // Player Statistics Section
@@ -186,6 +189,23 @@ class PdfExporterImpl(private val context: Context) : PdfExporter {
             e.printStackTrace()
             document.close()
             null
+        }
+    }
+
+    private fun periodText(
+        dateRange: DateRange,
+        dateFormat: SimpleDateFormat,
+    ): String {
+        val start = dateRange.startMillis
+        val end = dateRange.endMillis
+        return if (start == null || end == null) {
+            context.getString(com.jesuslcorominas.teamflowmanager.R.string.pdf_period_all)
+        } else {
+            context.getString(
+                com.jesuslcorominas.teamflowmanager.R.string.pdf_period_dates,
+                dateFormat.format(Date(start)),
+                dateFormat.format(Date(end)),
+            )
         }
     }
 

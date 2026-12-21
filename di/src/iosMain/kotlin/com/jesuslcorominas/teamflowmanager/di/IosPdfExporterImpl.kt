@@ -3,6 +3,7 @@
 
 package com.jesuslcorominas.teamflowmanager.di
 
+import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
 import com.jesuslcorominas.teamflowmanager.domain.model.ExportData
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerExportStats
 import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
@@ -64,6 +65,7 @@ internal class IosPdfExporterImpl : PdfExporter {
             y = drawCentered(teamName, y + 4.0, UIFont.systemFontOfSize(SECTION_SIZE))
             val today = formatDate(time(null).toLong() * 1000L, "dd/MM/yyyy")
             y = drawCentered("Fecha: $today", y + 4.0, UIFont.systemFontOfSize(BODY_SIZE))
+            y = drawCentered(periodText(exportData.dateRange), y + 4.0, UIFont.systemFontOfSize(BODY_SIZE))
             y += LINE_H * 1.5
 
             y = drawSectionTitle("Estadísticas de Jugadores", y)
@@ -127,6 +129,16 @@ internal class IosPdfExporterImpl : PdfExporter {
         } catch (_: Exception) {
             null
         }
+
+    private fun periodText(dateRange: DateRange): String {
+        val start = dateRange.startMillis
+        val end = dateRange.endMillis
+        return if (start == null || end == null) {
+            "Periodo: Todo"
+        } else {
+            "Periodo: ${formatDate(start, "dd/MM/yyyy")} - ${formatDate(end, "dd/MM/yyyy")}"
+        }
+    }
 
     // ── Drawing helpers ───────────────────────────────────────────────────
 

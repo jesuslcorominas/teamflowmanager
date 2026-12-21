@@ -320,6 +320,8 @@
     <!-- PDF Export Strings -->
     <string name="pdf_team_stats_title">Estadísticas del Equipo</string>
     <string name="pdf_date_label">Fecha: %s</string>
+    <string name="pdf_period_all">Periodo: Todo</string>
+    <string name="pdf_period_dates">Periodo: %1$s - %2$s</string>
     <string name="pdf_player_stats_section">Estadísticas de Jugadores</string>
     <string name="pdf_no_player_data">No hay datos de jugadores disponibles</string>
     <string name="pdf_header_player">JUGADOR</string>
