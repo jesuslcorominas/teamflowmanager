@@ -1,5 +1,6 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
+import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
 import com.jesuslcorominas.teamflowmanager.domain.model.ExportData
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchExportResult
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerExportStats
@@ -17,13 +18,18 @@ internal class GetExportDataUseCaseImpl(
     private val playerTimeHistoryRepository: PlayerTimeHistoryRepository,
     private val goalRepository: GoalRepository,
 ) : GetExportDataUseCase {
-    override fun invoke(): Flow<ExportData> {
+    override fun invoke(range: DateRange): Flow<ExportData> {
         return combine(
             playerRepository.getAllPlayers(),
             matchRepository.getAllMatches(),
             playerTimeHistoryRepository.getAllPlayerTimeHistory(),
             goalRepository.getAllTeamGoals(),
-        ) { players, matches, timeHistory, goals ->
+            matchRepository.matchIdFilter(range),
+        ) { players, allMatches, allTimeHistory, allGoals, isInRange ->
+            val matches = allMatches.filter { it.dateTime in range }
+            val timeHistory = allTimeHistory.filter { isInRange(it.matchId) }
+            val goals = allGoals.filter { isInRange(it.matchId) }
+
             // Calculate player stats
             val playerStats =
                 players.map { player ->
@@ -92,6 +98,7 @@ internal class GetExportDataUseCaseImpl(
                 playerStats = playerStats,
                 topScorers = topScorers,
                 matchResults = matchResults,
+                dateRange = range,
             )
         }
     }

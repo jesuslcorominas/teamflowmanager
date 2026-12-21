@@ -1,5 +1,6 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
+import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
 import com.jesuslcorominas.teamflowmanager.domain.model.Goal
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchPeriod
@@ -255,6 +256,42 @@ class GetExportDataUseCaseTest {
         assertEquals(false, exportResult.match.isHome)
         assertEquals(2, exportResult.teamGoals)
         assertEquals(1, exportResult.opponentGoals)
+    }
+
+    @Test
+    fun `invoke should limit every figure to the matches played within the range`() = runTest {
+        // Given
+        val inside = createFinishedMatch("inside").copy(dateTime = 1500L, squadCallUpIds = listOf("1"))
+        val outside = createFinishedMatch("outside").copy(dateTime = 2001L, squadCallUpIds = listOf("1"))
+        val undated = createFinishedMatch("undated").copy(dateTime = null, squadCallUpIds = listOf("1"))
+        val archived = createFinishedMatch("archived").copy(dateTime = 1000L, archived = true)
+        val matchIds = listOf("inside", "outside", "undated", "archived")
+        every { playerRepository.getAllPlayers() } returns flowOf(listOf(createPlayer("1")))
+        every { matchRepository.getAllMatches() } returns flowOf(listOf(inside, outside, undated))
+        every { matchRepository.getArchivedMatches() } returns flowOf(listOf(archived))
+        every { playerTimeHistoryRepository.getAllPlayerTimeHistory() } returns flowOf(
+            matchIds.map { PlayerTimeHistory(playerId = "1", matchId = it, elapsedTimeMillis = 60000L, savedAtMillis = 0L) },
+        )
+        every { goalRepository.getAllTeamGoals() } returns flowOf(
+            matchIds.map {
+                Goal(id = it, matchId = it, scorerId = "1", goalTimeMillis = 0L, matchElapsedTimeMillis = 0L, isOpponentGoal = false)
+            },
+        )
+        val range = DateRange(1000L, 2000L)
+
+        // When
+        val result = useCase.invoke(range).first()
+
+        // Then
+        val stats = result.playerStats.single()
+        assertEquals(1, stats.matchesCalledUp)
+        assertEquals(2, stats.matchesPlayed)
+        assertEquals(2.0, stats.totalTimeMinutes, 0.01)
+        assertEquals(1.0, stats.averageTimePerMatch, 0.01)
+        assertEquals(2, stats.goalsScored)
+        assertEquals(2, result.topScorers.single().totalGoals)
+        assertEquals(listOf("inside"), result.matchResults.map { it.match.id })
+        assertEquals(range, result.dateRange)
     }
 
     private fun createPlayer(id: String) = Player(
