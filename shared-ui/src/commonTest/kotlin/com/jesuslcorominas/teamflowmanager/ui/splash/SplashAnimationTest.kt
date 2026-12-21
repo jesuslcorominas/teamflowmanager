@@ -31,6 +31,8 @@ class SplashAnimationTest {
         val scales = (0..340 step 10).map { splashFrame(it.toFloat()).circleScale }
 
         assertTrue(scales.max() > 1f)
+        // Still coming back from the overshoot shortly before its end: the pop has not been cut short.
+        assertTrue(splashFrame(250f).circleScale > 1.01f)
         assertEquals(1f, splashFrame(340f).circleScale, TOLERANCE)
         assertEquals(1f, splashFrame(340f).circleAlpha, TOLERANCE)
     }

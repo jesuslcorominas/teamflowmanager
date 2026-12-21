@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.jesuslcorominas.teamflowmanager.ui.components.rememberOrbitMillis
@@ -59,11 +61,14 @@ private const val ARROW_SWEEP = 140f
 @Composable
 internal fun AnimatedSplashLogo(modifier: Modifier = Modifier) {
     val frame by rememberSplashFrame()
+    // Apart from the frame, which keeps changing in the orbit: once traced, the arrows are not redrawn.
+    val greenArrowTrace by remember { derivedStateOf { frame.greenArrowTrace } }
+    val redArrowTrace by remember { derivedStateOf { frame.redArrowTrace } }
 
     Column(
         modifier = modifier.progressSemantics(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TFMSpacing.spacing09),
+        verticalArrangement = Arrangement.spacedBy(TFMSpacing.spacing13),
     ) {
         Box(modifier = Modifier.size(LogoSize)) {
             LogoLayer(
@@ -80,14 +85,14 @@ internal fun AnimatedSplashLogo(modifier: Modifier = Modifier) {
                 modifier =
                     Modifier
                         .graphicsLayer { rotationZ = frame.arrowsAngle }
-                        .traced(GREEN_ARROW_START_ANGLE) { frame.greenArrowTrace },
+                        .traced(GREEN_ARROW_START_ANGLE) { greenArrowTrace },
             )
             LogoLayer(
                 drawable = Res.drawable.ic_logo_arrow_red,
                 modifier =
                     Modifier
                         .graphicsLayer { rotationZ = frame.arrowsAngle }
-                        .traced(RED_ARROW_START_ANGLE) { frame.redArrowTrace },
+                        .traced(RED_ARROW_START_ANGLE) { redArrowTrace },
             )
             LogoLayer(
                 drawable = Res.drawable.ic_logo_ball,
@@ -102,14 +107,17 @@ internal fun AnimatedSplashLogo(modifier: Modifier = Modifier) {
         }
         Text(
             modifier =
-                Modifier.graphicsLayer {
-                    alpha = frame.wordmarkAlpha
-                    translationY = frame.wordmarkOffset * WordmarkRise.toPx()
-                },
+                Modifier
+                    .padding(horizontal = TFMSpacing.spacing04)
+                    .graphicsLayer {
+                        alpha = frame.wordmarkAlpha
+                        translationY = frame.wordmarkOffset * WordmarkRise.toPx()
+                    },
             text = stringResource(Res.string.app_name).uppercase(),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.16.em,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -126,9 +134,13 @@ private fun LogoLayer(
     )
 }
 
-/** The current frame, as a state to be read while drawing: in composition it would recompose on every frame. */
+/**
+ * The current frame, as a state to be read while drawing: in composition it would recompose on every frame.
+ *
+ * @param orbitMillis the clock that takes over when the intro ends.
+ */
 @Composable
-private fun rememberSplashFrame(): State<SplashFrame> {
+internal fun rememberSplashFrame(orbitMillis: @Composable () -> State<Float> = { rememberOrbitMillis() }): State<SplashFrame> {
     val introMillis = remember { Animatable(0f) }
     var introFinished by remember { mutableStateOf(false) }
 
@@ -140,9 +152,9 @@ private fun rememberSplashFrame(): State<SplashFrame> {
         introFinished = true
     }
 
-    val orbitMillis by rememberUpdatedState(if (introFinished) rememberOrbitMillis() else null)
+    val orbitClock by rememberUpdatedState(if (introFinished) orbitMillis() else null)
 
-    return remember { derivedStateOf { splashFrame(introMillis.value + (orbitMillis?.value ?: 0f)) } }
+    return remember { derivedStateOf { splashFrame(introMillis.value + (orbitClock?.value ?: 0f)) } }
 }
 
 /**

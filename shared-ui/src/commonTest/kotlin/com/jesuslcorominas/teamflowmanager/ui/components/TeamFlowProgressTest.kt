@@ -2,9 +2,12 @@ package com.jesuslcorominas.teamflowmanager.ui.components
 
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.jesuslcorominas.teamflowmanager.ui.test.ComposeUiTestBase
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,11 +41,15 @@ class OrbitAngleTest {
 @OptIn(ExperimentalTestApi::class)
 class LoadingTest : ComposeUiTestBase() {
     @Test
-    fun `loading is announced as indeterminate progress and lets the composition settle`() =
+    fun `loading shows the brand progress and announces it as indeterminate`() =
         runComposeUiTest {
             setContent { Loading() }
             waitForIdle()
 
-            onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+            // The size tells it apart from the Material indicator, which has the same semantics.
+            onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
+                .assertIsDisplayed()
+                .assertWidthIsEqualTo(72.dp)
+                .assertHeightIsEqualTo(72.dp)
         }
 }
