@@ -184,6 +184,7 @@ val iosModule =
                 exportToPdf = get(),
                 analyticsTracker = get(),
                 crashReporter = get(),
+                timeProvider = get(),
             )
         }
         factory {

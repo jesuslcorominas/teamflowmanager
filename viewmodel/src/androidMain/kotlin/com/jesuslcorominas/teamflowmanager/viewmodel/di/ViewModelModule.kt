@@ -213,6 +213,7 @@ val viewModelModule =
                 exportToPdf = get(),
                 analyticsTracker = get(),
                 crashReporter = get(),
+                timeProvider = get(),
             )
         }
         viewModel {

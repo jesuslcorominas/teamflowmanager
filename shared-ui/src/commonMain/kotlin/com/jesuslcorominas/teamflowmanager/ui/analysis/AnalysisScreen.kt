@@ -52,10 +52,13 @@ import com.jesuslcorominas.teamflowmanager.viewmodel.ExportState
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import teamflowmanager.shared_ui.generated.resources.Res
+import teamflowmanager.shared_ui.generated.resources.analysis_error
 import teamflowmanager.shared_ui.generated.resources.analysis_goals_label
 import teamflowmanager.shared_ui.generated.resources.analysis_goals_tab
 import teamflowmanager.shared_ui.generated.resources.analysis_no_data
+import teamflowmanager.shared_ui.generated.resources.analysis_no_data_in_period
 import teamflowmanager.shared_ui.generated.resources.analysis_no_goals_data
+import teamflowmanager.shared_ui.generated.resources.analysis_no_goals_in_period
 import teamflowmanager.shared_ui.generated.resources.analysis_times_tab
 import teamflowmanager.shared_ui.generated.resources.export_button_description
 import teamflowmanager.shared_ui.generated.resources.player_time_title
@@ -70,6 +73,7 @@ fun AnalysisScreen(
 
     val uiState by viewModel.uiState.collectAsState()
     val selectedTab by viewModel.selectedTab.collectAsState()
+    val periodSelection by viewModel.periodSelection.collectAsState()
     val exportState by viewModel.exportState.collectAsState()
 
     LaunchedEffect(exportState) {
@@ -108,21 +112,23 @@ fun AnalysisScreen(
                 )
             }
 
+            AnalysisPeriodFilter(
+                selection = periodSelection,
+                onPeriodSelected = viewModel::selectPeriod,
+                modifier = Modifier.padding(top = TFMSpacing.spacing02),
+            )
+
             Box(modifier = Modifier.fillMaxSize()) {
                 when (val state = uiState) {
                     is AnalysisUiState.Loading -> Loading()
-                    is AnalysisUiState.Empty ->
-                        EmptyContent(
-                            when (selectedTab) {
-                                AnalysisTab.TIMES -> stringResource(Res.string.analysis_no_data)
-                                AnalysisTab.GOALS -> stringResource(Res.string.analysis_no_goals_data)
-                            },
-                        )
+                    is AnalysisUiState.Error -> EmptyContent(stringResource(Res.string.analysis_error))
 
                     is AnalysisUiState.Success -> {
                         when (selectedTab) {
                             AnalysisTab.TIMES -> {
-                                if (state.playerTimeStats.isEmpty()) {
+                                if (state.hasNoTimesInPeriod) {
+                                    EmptyContent(stringResource(Res.string.analysis_no_data_in_period))
+                                } else if (state.playerTimeStats.isEmpty()) {
                                     EmptyContent(stringResource(Res.string.analysis_no_data))
                                 } else {
                                     PlayerTimeChart(
@@ -136,7 +142,9 @@ fun AnalysisScreen(
                             }
 
                             AnalysisTab.GOALS -> {
-                                if (state.playerGoalStats.isEmpty()) {
+                                if (state.hasNoGoalsInPeriod) {
+                                    EmptyContent(stringResource(Res.string.analysis_no_goals_in_period))
+                                } else if (state.playerGoalStats.isEmpty()) {
                                     EmptyContent(stringResource(Res.string.analysis_no_goals_data))
                                 } else {
                                     PlayerGoalChart(

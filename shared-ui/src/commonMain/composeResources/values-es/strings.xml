@@ -330,6 +330,15 @@
     <string name="analysis_no_data">No hay datos de tiempo de juego disponibles</string>
     <string name="analysis_no_goals_data">No hay datos de goles disponibles</string>
     <string name="analysis_goals_label">Goles</string>
+    <string name="analysis_no_data_in_period">No hay tiempo de juego en este periodo</string>
+    <string name="analysis_no_goals_in_period">No hay goles en este periodo</string>
+    <string name="analysis_error">No se han podido cargar las estadísticas. Elige otro periodo.</string>
+    <string name="analysis_period_all">Todo</string>
+    <string name="analysis_period_last_month">Último mes</string>
+    <string name="analysis_period_last_three_months">Últimos 3 meses</string>
+    <string name="analysis_period_custom">Personalizado</string>
+    <string name="analysis_period_dates">%1$s - %2$s</string>
+    <string name="analysis_period_apply">Aplicar</string>
     <string name="export_button_description">Exportar estadísticas</string>
     <string name="export_share_title">Compartir estadísticas</string>
 

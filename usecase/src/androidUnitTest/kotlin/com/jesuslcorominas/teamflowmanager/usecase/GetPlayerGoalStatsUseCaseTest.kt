@@ -1,13 +1,19 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
+import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
 import com.jesuslcorominas.teamflowmanager.domain.model.Goal
+import com.jesuslcorominas.teamflowmanager.domain.model.Match
+import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
+import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import com.jesuslcorominas.teamflowmanager.domain.model.Position
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerGoalStatsUseCase
 import com.jesuslcorominas.teamflowmanager.usecase.repository.GoalRepository
+import com.jesuslcorominas.teamflowmanager.usecase.repository.MatchRepository
 import com.jesuslcorominas.teamflowmanager.usecase.repository.PlayerRepository
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -18,14 +24,16 @@ import org.junit.Test
 
 class GetPlayerGoalStatsUseCaseTest {
     private lateinit var playerRepository: PlayerRepository
+    private lateinit var matchRepository: MatchRepository
     private lateinit var goalRepository: GoalRepository
     private lateinit var useCase: GetPlayerGoalStatsUseCase
 
     @Before
     fun setup() {
         playerRepository = mockk()
+        matchRepository = mockk()
         goalRepository = mockk()
-        useCase = GetPlayerGoalStatsUseCaseImpl(playerRepository, goalRepository)
+        useCase = GetPlayerGoalStatsUseCaseImpl(playerRepository, goalRepository, matchRepository)
     }
 
     @Test
@@ -77,6 +85,40 @@ class GetPlayerGoalStatsUseCaseTest {
         assertEquals(0, result[0].matchesWithGoals)
     }
 
+    @Test
+    fun `invoke should not query matches when range is unbounded`() = runTest {
+        every { playerRepository.getAllPlayers() } returns flowOf(listOf(createPlayer("1", 10)))
+        every { goalRepository.getAllTeamGoals() } returns flowOf(listOf(createGoal("1", "deleted")))
+
+        val result = useCase.invoke(DateRange.ALL).first()
+
+        assertEquals(1, result[0].totalGoals)
+        verify(exactly = 0) { matchRepository.getAllMatches() }
+        verify(exactly = 0) { matchRepository.getArchivedMatches() }
+    }
+
+    @Test
+    fun `invoke should only count goals of matches played within the range`() = runTest {
+        every { playerRepository.getAllPlayers() } returns flowOf(listOf(createPlayer("1", 10)))
+        every { matchRepository.getAllMatches() } returns flowOf(
+            listOf(createMatch("before", 999L), createMatch("first", 1000L), createMatch("after", 2001L), createMatch("undated", null)),
+        )
+        every { matchRepository.getArchivedMatches() } returns flowOf(listOf(createMatch("archived", 2000L, archived = true)))
+        every { goalRepository.getAllTeamGoals() } returns flowOf(
+            listOf("before", "first", "first", "after", "undated", "archived", "deleted").mapIndexed { index, matchId ->
+                createGoal(index.toString(), matchId)
+            },
+        )
+
+        val result = useCase.invoke(DateRange(1000L, 2000L)).first()
+
+        assertEquals(3, result[0].totalGoals)
+        assertEquals(2, result[0].matchesWithGoals)
+    }
+
+    private fun createGoal(id: String, matchId: String) =
+        Goal(id = id, matchId = matchId, scorerId = "1", goalTimeMillis = 1500L, matchElapsedTimeMillis = 100L, isOpponentGoal = false)
+
     private fun createPlayer(id: String, number: Int) = Player(
         id = id,
         firstName = "Player",
@@ -85,5 +127,16 @@ class GetPlayerGoalStatsUseCaseTest {
         positions = listOf(Position.Forward),
         teamId = "1",
         isCaptain = false,
+    )
+
+    private fun createMatch(id: String, dateTime: Long?, archived: Boolean = false) = Match(
+        id = id,
+        teamName = "Team A",
+        opponent = "Opponent",
+        location = "Stadium",
+        dateTime = dateTime,
+        periodType = PeriodType.HALF_TIME,
+        status = MatchStatus.FINISHED,
+        archived = archived,
     )
 }
