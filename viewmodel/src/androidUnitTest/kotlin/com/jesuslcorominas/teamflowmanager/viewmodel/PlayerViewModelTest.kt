@@ -2,6 +2,8 @@ package com.jesuslcorominas.teamflowmanager.viewmodel
 
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import com.jesuslcorominas.teamflowmanager.domain.model.Position
+import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsEvent
+import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
 import com.jesuslcorominas.teamflowmanager.domain.usecase.AddPlayerUseCase
@@ -19,6 +21,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -221,5 +224,64 @@ class PlayerViewModelTest {
 
         // Then
         coVerify { updatePlayerUseCase.invoke(player) }
+    }
+
+    @Test
+    fun `addPlayer should not send the player names to analytics or crash logs`() = runTest(testDispatcher) {
+        // Given
+        val player = sentinelPlayer(id = "")
+        every { getPlayersUseCase.invoke() } returns flowOf(emptyList())
+        coEvery { getCaptainPlayerUseCase.invoke() } returns null
+        viewModel = createViewModel()
+
+        // When
+        viewModel.addPlayer(player)
+        advanceUntilIdle()
+
+        // Then
+        verify {
+            analyticsTracker.logEvent(
+                AnalyticsEvent.PLAYER_CREATED,
+                mapOf(
+                    AnalyticsParam.PLAYER_NUMBER to "7",
+                    AnalyticsParam.PLAYER_POSITION to Position.Forward.toString(),
+                ),
+            )
+        }
+        TelemetryCapture.assertNoSentinelSent(analyticsTracker, crashReporter, *PLAYER_SENTINELS)
+    }
+
+    @Test
+    fun `updatePlayer should not send the player names to analytics or crash logs`() = runTest(testDispatcher) {
+        // Given
+        val player = sentinelPlayer(id = "1")
+        every { getPlayersUseCase.invoke() } returns flowOf(emptyList())
+        coEvery { getCaptainPlayerUseCase.invoke() } returns null
+        coEvery { updatePlayerUseCase.invoke(player) } just runs
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // When
+        viewModel.updatePlayer(player)
+        advanceUntilIdle()
+
+        // Then
+        verify { analyticsTracker.logEvent(AnalyticsEvent.PLAYER_UPDATED, any()) }
+        TelemetryCapture.assertNoSentinelSent(analyticsTracker, crashReporter, *PLAYER_SENTINELS)
+    }
+
+    private fun sentinelPlayer(id: String) = Player(
+        id = id,
+        firstName = "ZzSentinelFirst",
+        lastName = "ZzSentinelLast",
+        number = 7,
+        positions = listOf(Position.Forward),
+        teamId = "1",
+        isCaptain = false,
+        jerseyName = "ZzSentinelJersey",
+    )
+
+    private companion object {
+        val PLAYER_SENTINELS = arrayOf("ZzSentinelFirst", "ZzSentinelLast", "ZzSentinelJersey")
     }
 }

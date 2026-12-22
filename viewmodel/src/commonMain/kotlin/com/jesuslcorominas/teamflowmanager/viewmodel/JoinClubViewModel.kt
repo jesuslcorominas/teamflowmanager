@@ -99,8 +99,6 @@ class JoinClubViewModel(
                     AnalyticsEvent.CLUB_JOINED,
                     mapOf(
                         AnalyticsParam.CLUB_ID to result.club.id.toString(),
-                        AnalyticsParam.CLUB_NAME to result.club.name,
-                        AnalyticsParam.INVITATION_CODE to code,
                         AnalyticsParam.HAS_ORPHAN_TEAM to (result.orphanTeam != null).toString(),
                     ),
                 )
@@ -111,7 +109,6 @@ class JoinClubViewModel(
                         AnalyticsEvent.ORPHAN_TEAM_LINKED,
                         mapOf(
                             AnalyticsParam.TEAM_ID to orphanTeam.id.toString(),
-                            AnalyticsParam.TEAM_NAME to orphanTeam.name,
                             AnalyticsParam.CLUB_ID to result.club.id.toString(),
                         ),
                     )
@@ -125,8 +122,7 @@ class JoinClubViewModel(
                 analyticsTracker.logEvent(
                     AnalyticsEvent.CLUB_JOIN_ERROR,
                     mapOf(
-                        AnalyticsParam.ERROR_MESSAGE to (e.message ?: "Unknown error"),
-                        AnalyticsParam.INVITATION_CODE to code,
+                        AnalyticsParam.ERROR_TYPE to (e::class.simpleName ?: "Unknown"),
                     ),
                 )
                 val error = if (e is ClubNotFoundException) JoinClubError.CLUB_NOT_FOUND else JoinClubError.GENERIC

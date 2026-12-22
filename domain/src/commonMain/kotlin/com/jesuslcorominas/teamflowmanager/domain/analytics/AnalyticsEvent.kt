@@ -74,14 +74,10 @@ object AnalyticsEvent {
 object AnalyticsParam {
     // Common Parameters
     const val TEAM_ID = "team_id"
-    const val TEAM_NAME = "team_name"
     const val TEAM_CATEGORY = "team_category"
     const val CLUB_ID = "club_id"
-    const val CLUB_NAME = "club_name"
-    const val INVITATION_CODE = "invitation_code"
     const val HAS_ORPHAN_TEAM = "has_orphan_team"
     const val PLAYER_ID = "player_id"
-    const val PLAYER_NAME = "player_name"
     const val PLAYER_NUMBER = "player_number"
     const val PLAYER_POSITION = "player_position"
     const val MATCH_ID = "match_id"
@@ -114,7 +110,6 @@ object AnalyticsParam {
     const val EXPORT_TYPE = "export_type"
 
     // Error Parameters
-    const val ERROR_MESSAGE = "error_message"
     const val ERROR_TYPE = "error_type"
     const val ERROR_LOCATION = "error_location"
 }

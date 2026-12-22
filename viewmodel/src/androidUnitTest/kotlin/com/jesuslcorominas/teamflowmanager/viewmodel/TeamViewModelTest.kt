@@ -2,6 +2,7 @@ package com.jesuslcorominas.teamflowmanager.viewmodel
 
 import com.jesuslcorominas.teamflowmanager.domain.model.Team
 import com.jesuslcorominas.teamflowmanager.domain.model.TeamType
+import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsEvent
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.model.ClubMember
 import com.jesuslcorominas.teamflowmanager.domain.model.ClubRole
@@ -21,6 +22,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -183,6 +185,38 @@ class TeamViewModelTest {
 
             // Then
             coVerify { createTeamUseCase.invoke(team) }
+        }
+
+    @Test
+    fun `createTeam does not send the team name to analytics`() =
+        runTest(testDispatcher) {
+            // Given
+            val team = Team("0", "ZzSentinelTeam", "Coach Name", "Delegate Name", teamType = TeamType.FOOTBALL_5)
+            every { getTeamUseCase.invoke() } returns flowOf(null)
+            every { getPlayersUseCase.invoke() } returns flowOf(emptyList<Player>())
+            every { getUserClubMembershipUseCase.invoke() } returns flowOf(null)
+            coEvery { createTeamUseCase.invoke(any()) } just runs
+            viewModel = TeamViewModel(
+                getTeam = getTeamUseCase,
+                getPlayers = getPlayersUseCase,
+                createTeam = createTeamUseCase,
+                updateTeam = updateTeamUseCase,
+                getCaptainPlayer = getCaptainPlayerUseCase,
+                hasScheduledMatches = hasScheduledMatchesUseCase,
+                setPlayerAsCaptainUseCase = setPlayerAsCaptainUseCase,
+                removePlayerAsCaptainUseCase = removePlayerAsCaptainUseCase,
+                getUserClubMembership = getUserClubMembershipUseCase,
+                analyticsTracker = analyticsTracker,
+                mode = ""
+            )
+
+            // When
+            viewModel.createTeam(team) {}
+            advanceUntilIdle()
+
+            // Then
+            verify { analyticsTracker.logEvent(AnalyticsEvent.TEAM_CREATED, emptyMap()) }
+            TelemetryCapture.assertNoSentinelSent(analyticsTracker, null, "ZzSentinelTeam")
         }
 
     @Test
