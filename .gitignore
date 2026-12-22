@@ -67,3 +67,7 @@ iosApp/iosApp.xcodeproj/xcuserdata/
 
 # Firebase Functions dependencies
 firebase-functions/node_modules/
+
+# Firestore rules test suite dependencies and emulator logs
+firestore-tests/node_modules/
+firestore-tests/*-debug.log
