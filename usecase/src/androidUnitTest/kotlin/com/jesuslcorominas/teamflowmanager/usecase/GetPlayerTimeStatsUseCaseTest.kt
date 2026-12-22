@@ -1,13 +1,19 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
+import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
+import com.jesuslcorominas.teamflowmanager.domain.model.Match
+import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
+import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerTimeHistory
 import com.jesuslcorominas.teamflowmanager.domain.model.Position
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerTimeStatsUseCase
+import com.jesuslcorominas.teamflowmanager.usecase.repository.MatchRepository
 import com.jesuslcorominas.teamflowmanager.usecase.repository.PlayerRepository
 import com.jesuslcorominas.teamflowmanager.usecase.repository.PlayerTimeHistoryRepository
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -18,14 +24,16 @@ import org.junit.Test
 
 class GetPlayerTimeStatsUseCaseTest {
     private lateinit var playerRepository: PlayerRepository
+    private lateinit var matchRepository: MatchRepository
     private lateinit var playerTimeHistoryRepository: PlayerTimeHistoryRepository
     private lateinit var useCase: GetPlayerTimeStatsUseCase
 
     @Before
     fun setup() {
         playerRepository = mockk()
+        matchRepository = mockk()
         playerTimeHistoryRepository = mockk()
-        useCase = GetPlayerTimeStatsUseCaseImpl(playerRepository, playerTimeHistoryRepository)
+        useCase = GetPlayerTimeStatsUseCaseImpl(playerRepository, playerTimeHistoryRepository, matchRepository)
     }
 
     @Test
@@ -76,6 +84,79 @@ class GetPlayerTimeStatsUseCaseTest {
         assertEquals(0, result[0].matchesPlayed)
     }
 
+    @Test
+    fun `invoke should not query matches when range is unbounded`() = runTest {
+        every { playerRepository.getAllPlayers() } returns flowOf(listOf(createPlayer("1", 10)))
+        every { playerTimeHistoryRepository.getAllPlayerTimeHistory() } returns flowOf(listOf(createHistory("deleted")))
+
+        val result = useCase.invoke(DateRange.ALL).first()
+
+        assertEquals(1, result[0].matchesPlayed)
+        verify(exactly = 0) { matchRepository.getAllMatches() }
+        verify(exactly = 0) { matchRepository.getArchivedMatches() }
+    }
+
+    @Test
+    fun `invoke should only add up matches played within the range`() = runTest {
+        every { playerRepository.getAllPlayers() } returns flowOf(listOf(createPlayer("1", 10)))
+        every { matchRepository.getAllMatches() } returns flowOf(
+            listOf(
+                createMatch("before", 999L),
+                createMatch("first", 1000L),
+                createMatch("last", 2000L),
+                createMatch("after", 2001L),
+                createMatch("undated", null),
+            ),
+        )
+        every { matchRepository.getArchivedMatches() } returns flowOf(
+            listOf(createMatch("archived", 1500L, archived = true), createMatch("archivedBefore", 500L, archived = true)),
+        )
+        every { playerTimeHistoryRepository.getAllPlayerTimeHistory() } returns flowOf(
+            listOf("before", "first", "last", "after", "undated", "archived", "archivedBefore", "deleted").map { createHistory(it) },
+        )
+
+        val result = useCase.invoke(DateRange(1000L, 2000L)).first()
+
+        assertEquals(3, result[0].matchesPlayed)
+        assertEquals(3.0, result[0].totalTimeMinutes, 0.01)
+    }
+
+    @Test
+    fun `invoke should use the match date instead of the saved date`() = runTest {
+        every { playerRepository.getAllPlayers() } returns flowOf(listOf(createPlayer("1", 10)))
+        every { matchRepository.getAllMatches() } returns flowOf(listOf(createMatch("inside", 1500L), createMatch("outside", 5000L)))
+        every { matchRepository.getArchivedMatches() } returns flowOf(emptyList())
+        every { playerTimeHistoryRepository.getAllPlayerTimeHistory() } returns flowOf(
+            listOf(
+                createHistory("inside", elapsedTimeMillis = 60000L, savedAtMillis = 5000L),
+                createHistory("outside", elapsedTimeMillis = 120000L, savedAtMillis = 1500L),
+            ),
+        )
+
+        val result = useCase.invoke(DateRange(1000L, 2000L)).first()
+
+        assertEquals(1.0, result[0].totalTimeMinutes, 0.01)
+    }
+
+    @Test
+    fun `invoke should keep players without time in the range`() = runTest {
+        every { playerRepository.getAllPlayers() } returns flowOf(listOf(createPlayer("1", 10)))
+        every { matchRepository.getAllMatches() } returns flowOf(emptyList())
+        every { matchRepository.getArchivedMatches() } returns flowOf(emptyList())
+        every { playerTimeHistoryRepository.getAllPlayerTimeHistory() } returns flowOf(listOf(createHistory("1")))
+
+        val result = useCase.invoke(DateRange(1000L, 2000L)).first()
+
+        assertEquals(1, result.size)
+        assertEquals(0.0, result[0].totalTimeMinutes, 0.01)
+    }
+
+    private fun createHistory(
+        matchId: String,
+        elapsedTimeMillis: Long = 60000L,
+        savedAtMillis: Long = 1500L,
+    ) = PlayerTimeHistory(playerId = "1", matchId = matchId, elapsedTimeMillis = elapsedTimeMillis, savedAtMillis = savedAtMillis)
+
     private fun createPlayer(id: String, number: Int) = Player(
         id = id,
         firstName = "Player",
@@ -84,5 +165,16 @@ class GetPlayerTimeStatsUseCaseTest {
         positions = listOf(Position.Forward),
         teamId = "1",
         isCaptain = false,
+    )
+
+    private fun createMatch(id: String, dateTime: Long?, archived: Boolean = false) = Match(
+        id = id,
+        teamName = "Team A",
+        opponent = "Opponent",
+        location = "Stadium",
+        dateTime = dateTime,
+        periodType = PeriodType.HALF_TIME,
+        status = MatchStatus.FINISHED,
+        archived = archived,
     )
 }
