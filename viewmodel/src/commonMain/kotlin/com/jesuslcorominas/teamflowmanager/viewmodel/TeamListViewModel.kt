@@ -7,6 +7,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.ClubRole
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
 import com.jesuslcorominas.teamflowmanager.domain.model.Team
+import com.jesuslcorominas.teamflowmanager.domain.usecase.ArchiveTeamUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.AssignCoachToTeamUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ClearTeamCoachUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.CreatePendingCoachAssignmentUseCase
@@ -17,6 +18,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchesByTeamUseCas
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetTeamsByClubUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetUserClubMembershipUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.SelfAssignAsCoachUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.UnarchiveTeamUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,10 +31,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 data class TeamMatchInfo(
     val currentMatch: Match?,
     val nextMatch: Match?,
+    /** Unlike [currentMatch], it also counts a match in a timeout. */
+    val hasUnfinishedMatch: Boolean = false,
 )
 
 class TeamListViewModel(
@@ -46,6 +51,8 @@ class TeamListViewModel(
     private val getMatchesByTeam: GetMatchesByTeamUseCase,
     private val createPendingCoachAssignment: CreatePendingCoachAssignmentUseCase,
     private val deletePendingCoachAssignment: DeletePendingCoachAssignmentUseCase,
+    private val archiveTeamUseCase: ArchiveTeamUseCase,
+    private val unarchiveTeamUseCase: UnarchiveTeamUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
@@ -77,6 +84,12 @@ class TeamListViewModel(
     private val _assignCoachError = MutableStateFlow<String?>(null)
     val assignCoachError: StateFlow<String?> = _assignCoachError.asStateFlow()
 
+    private val _archivingTeamId = MutableStateFlow<String?>(null)
+    val archivingTeamId: StateFlow<String?> = _archivingTeamId.asStateFlow()
+
+    private val _archiveFailed = MutableStateFlow(false)
+    val archiveFailed: StateFlow<Boolean> = _archiveFailed.asStateFlow()
+
     // Raw (unfiltered) team list — backing store for both display and match status
     private val allTeamsCache = MutableStateFlow<List<Team>>(emptyList())
 
@@ -89,7 +102,7 @@ class TeamListViewModel(
     private val _matchStatusByTeam = MutableStateFlow<Map<String, TeamMatchInfo>>(emptyMap())
     val matchStatusByTeam: StateFlow<Map<String, TeamMatchInfo>> = _matchStatusByTeam.asStateFlow()
 
-    enum class CoachFilter { ALL, WITH_COACH, WITHOUT_COACH }
+    enum class CoachFilter { ALL, WITH_COACH, WITHOUT_COACH, ARCHIVED }
 
     sealed interface UiState {
         data object Loading : UiState
@@ -150,9 +163,10 @@ class TeamListViewModel(
                             .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
                             .filter {
                                 when (coachFilter) {
-                                    CoachFilter.ALL -> true
-                                    CoachFilter.WITH_COACH -> it.coachId != null
-                                    CoachFilter.WITHOUT_COACH -> it.coachId == null
+                                    CoachFilter.ALL -> !it.archived
+                                    CoachFilter.WITH_COACH -> !it.archived && it.coachId != null
+                                    CoachFilter.WITHOUT_COACH -> !it.archived && it.coachId == null
+                                    CoachFilter.ARCHIVED -> it.archived && clubMember.hasRole(ClubRole.PRESIDENT)
                                 }
                             }
                     UiState.Success(filtered, clubMember.name)
@@ -164,9 +178,10 @@ class TeamListViewModel(
             }
         }
 
-        // Reactively subscribe to match status for all teams
+        // Reactively subscribe to match status for all active teams
         viewModelScope.launch {
             allTeamsCache
+                .map { teams -> teams.filterNot { it.archived } }
                 .flatMapLatest { teams ->
                     if (teams.isEmpty()) return@flatMapLatest flowOf(emptyMap())
                     combine(
@@ -182,7 +197,9 @@ class TeamListViewModel(
                                         matches
                                             .filter { it.status == MatchStatus.SCHEDULED }
                                             .minByOrNull { it.dateTime ?: Long.MAX_VALUE }
-                                    team.id to TeamMatchInfo(current, next)
+                                    val hasUnfinished =
+                                        current != null || matches.any { it.status == MatchStatus.TIMEOUT }
+                                    team.id to TeamMatchInfo(current, next, hasUnfinished)
                                 }
                         },
                     ) { pairs -> pairs.toMap() }
@@ -293,6 +310,34 @@ class TeamListViewModel(
                 // TODO: Show error to user
             }
         }
+    }
+
+    fun archiveTeam(team: Team) = changeArchiveState(team) { archiveTeamUseCase(it) }
+
+    fun unarchiveTeam(team: Team) = changeArchiveState(team) { unarchiveTeamUseCase(it) }
+
+    private fun changeArchiveState(
+        team: Team,
+        change: suspend (teamId: String) -> Unit,
+    ) {
+        if (_archivingTeamId.value == team.id) return
+
+        viewModelScope.launch {
+            _archivingTeamId.value = team.id
+            try {
+                change(team.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _archiveFailed.value = true
+            } finally {
+                _archivingTeamId.value = null
+            }
+        }
+    }
+
+    fun onArchiveErrorShown() {
+        _archiveFailed.value = false
     }
 
     fun clearAssignCoachError() {

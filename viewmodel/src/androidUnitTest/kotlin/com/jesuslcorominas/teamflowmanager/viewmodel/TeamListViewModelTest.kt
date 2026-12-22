@@ -1,8 +1,12 @@
 package com.jesuslcorominas.teamflowmanager.viewmodel
 
 import com.jesuslcorominas.teamflowmanager.domain.model.ClubMember
+import com.jesuslcorominas.teamflowmanager.domain.model.Match
+import com.jesuslcorominas.teamflowmanager.domain.model.MatchStatus
+import com.jesuslcorominas.teamflowmanager.domain.model.PeriodType
 import com.jesuslcorominas.teamflowmanager.domain.model.Team
 import com.jesuslcorominas.teamflowmanager.domain.model.TeamType
+import com.jesuslcorominas.teamflowmanager.domain.usecase.ArchiveTeamUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.AssignCoachToTeamUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ClearTeamCoachUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.CreatePendingCoachAssignmentUseCase
@@ -13,6 +17,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchesByTeamUseCas
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetTeamsByClubUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetUserClubMembershipUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.SelfAssignAsCoachUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.UnarchiveTeamUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -27,7 +32,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -45,6 +52,8 @@ class TeamListViewModelTest {
     private lateinit var getMatchesByTeamUseCase: GetMatchesByTeamUseCase
     private lateinit var createPendingCoachAssignmentUseCase: CreatePendingCoachAssignmentUseCase
     private lateinit var deletePendingCoachAssignmentUseCase: DeletePendingCoachAssignmentUseCase
+    private lateinit var archiveTeamUseCase: ArchiveTeamUseCase
+    private lateinit var unarchiveTeamUseCase: UnarchiveTeamUseCase
 
     @Before
     fun setup() {
@@ -59,6 +68,8 @@ class TeamListViewModelTest {
         getMatchesByTeamUseCase = mockk()
         createPendingCoachAssignmentUseCase = mockk(relaxed = true)
         deletePendingCoachAssignmentUseCase = mockk(relaxed = true)
+        archiveTeamUseCase = mockk(relaxed = true)
+        unarchiveTeamUseCase = mockk(relaxed = true)
         every { getClubMembersUseCase.invoke(any()) } returns flowOf(emptyList())
         every { getMatchesByTeamUseCase.invoke(any()) } returns flowOf(emptyList())
     }
@@ -79,6 +90,8 @@ class TeamListViewModelTest {
         getMatchesByTeam = getMatchesByTeamUseCase,
         createPendingCoachAssignment = createPendingCoachAssignmentUseCase,
         deletePendingCoachAssignment = deletePendingCoachAssignmentUseCase,
+        archiveTeamUseCase = archiveTeamUseCase,
+        unarchiveTeamUseCase = unarchiveTeamUseCase,
     )
 
     private fun presidentMember() = ClubMember(
@@ -599,4 +612,132 @@ class TeamListViewModelTest {
     )
 
     // endregion
+
+    // --- archived teams ---
+
+    private fun team(
+        id: String,
+        coachId: String? = null,
+        archived: Boolean = false,
+    ) = Team(
+        id = id,
+        name = "Team $id",
+        coachName = "",
+        delegateName = "",
+        teamType = TeamType.FOOTBALL_5,
+        coachId = coachId,
+        clubId = "club_fs_1",
+        archived = archived,
+    )
+
+    private val coached = team("coached", coachId = "coach1")
+    private val uncoached = team("uncoached")
+    private val archived = team("archived", archived = true)
+
+    private fun createViewModelWithTeams(member: ClubMember = presidentMember()): TeamListViewModel {
+        every { getUserClubMembershipUseCase.invoke() } returns flowOf(member)
+        every { getTeamsByClubUseCase.invoke("club_fs_1") } returns flowOf(listOf(coached, uncoached, archived))
+        return createViewModel()
+    }
+
+    private fun TeamListViewModel.shownTeams() = (uiState.value as TeamListViewModel.UiState.Success).teams
+
+    @Test
+    fun `archived teams only show up under their own filter`() = runTest(testDispatcher) {
+        val viewModel = createViewModelWithTeams()
+        val expected =
+            mapOf(
+                TeamListViewModel.CoachFilter.ALL to listOf(coached, uncoached),
+                TeamListViewModel.CoachFilter.WITH_COACH to listOf(coached),
+                TeamListViewModel.CoachFilter.WITHOUT_COACH to listOf(uncoached),
+                TeamListViewModel.CoachFilter.ARCHIVED to listOf(archived),
+            )
+
+        expected.forEach { (filter, teams) ->
+            viewModel.onCoachFilterChanged(filter)
+            advanceUntilIdle()
+            assertEquals(teams, viewModel.shownTeams())
+        }
+    }
+
+    @Test
+    fun `the search applies to every filter`() = runTest(testDispatcher) {
+        val viewModel = createViewModelWithTeams()
+
+        TeamListViewModel.CoachFilter.entries.forEach { filter ->
+            viewModel.onCoachFilterChanged(filter)
+            viewModel.onSearchQueryChanged("no such team")
+            advanceUntilIdle()
+            assertEquals(emptyList<Team>(), viewModel.shownTeams())
+
+            viewModel.onSearchQueryChanged("TEAM")
+            advanceUntilIdle()
+            assertTrue(viewModel.shownTeams().isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `a member who is not president never sees archived teams`() = runTest(testDispatcher) {
+        val viewModel = createViewModelWithTeams(presidentMember().copy(roles = listOf("Coach")))
+
+        advanceUntilIdle()
+        assertEquals(listOf(coached, uncoached), viewModel.shownTeams())
+
+        viewModel.onCoachFilterChanged(TeamListViewModel.CoachFilter.ARCHIVED)
+        advanceUntilIdle()
+        assertEquals(emptyList<Team>(), viewModel.shownTeams())
+    }
+
+    @Test
+    fun `a match in progress or paused or in a timeout counts as unfinished`() = runTest(testDispatcher) {
+        listOf(MatchStatus.IN_PROGRESS, MatchStatus.PAUSED, MatchStatus.TIMEOUT).forEach { status ->
+            val match =
+                Match(
+                    teamId = "coached",
+                    teamName = "Team coached",
+                    opponent = "Rival",
+                    location = "",
+                    periodType = PeriodType.HALF_TIME,
+                    status = status,
+                )
+            every { getMatchesByTeamUseCase.invoke("coached") } returns flowOf(listOf(match))
+
+            val viewModel = createViewModelWithTeams()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.matchStatusByTeam.value.getValue("coached").hasUnfinishedMatch)
+            assertFalse(viewModel.matchStatusByTeam.value.getValue("uncoached").hasUnfinishedMatch)
+        }
+    }
+
+    @Test
+    fun `archiving and unarchiving call their use case`() = runTest(testDispatcher) {
+        val viewModel = createViewModelWithTeams()
+
+        viewModel.archiveTeam(coached)
+        advanceUntilIdle()
+        viewModel.unarchiveTeam(archived)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { archiveTeamUseCase.invoke("coached") }
+        coVerify(exactly = 1) { unarchiveTeamUseCase.invoke("archived") }
+        assertNull(viewModel.archivingTeamId.value)
+        assertFalse(viewModel.archiveFailed.value)
+    }
+
+    @Test
+    fun `a failure is reported and leaves the list as it was`() = runTest(testDispatcher) {
+        coEvery { archiveTeamUseCase.invoke(any()) } throws IllegalStateException("denied")
+        val viewModel = createViewModelWithTeams()
+
+        viewModel.archiveTeam(coached)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.archiveFailed.value)
+        assertNull(viewModel.archivingTeamId.value)
+        assertEquals(listOf(coached, uncoached), viewModel.shownTeams())
+
+        viewModel.onArchiveErrorShown()
+        assertFalse(viewModel.archiveFailed.value)
+    }
 }

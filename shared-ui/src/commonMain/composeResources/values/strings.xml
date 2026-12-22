@@ -141,6 +141,14 @@
     <string name="team_filter_all">All</string>
     <string name="team_filter_with_coach">With coach</string>
     <string name="team_filter_without_coach">Without coach</string>
+    <string name="team_filter_archived">Archived</string>
+    <string name="archive_team">Archive team</string>
+    <string name="unarchive_team">Unarchive</string>
+    <string name="archive_team_confirm_message">The coach will no longer see the team. Nothing is deleted, and you can unarchive it whenever you want from the Archived filter.</string>
+    <string name="archive_team_match_in_progress">This team has a match in progress and the coach will not be able to finish it.</string>
+    <string name="archive_team_confirm">Archive</string>
+    <string name="archive_team_error_message">The change could not be saved. Please check your internet connection and try again.</string>
+    <string name="no_archived_teams">No archived teams</string>
     <string name="search_team_placeholder">Search teams by name</string>
     <string name="error_loading_teams">Unable to load teams. Please check your internet connection and try again.</string>
     <string name="no_club_membership_teams_error">You need to join or create a club first to view teams.</string>
