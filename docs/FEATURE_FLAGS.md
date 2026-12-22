@@ -25,7 +25,8 @@ class SomeViewModel(
 
 ## Current flags
 
-None: no feature is behind a flag at the moment.
+None: no feature is behind a flag at the moment. Until something injects `FeatureFlags` again, the
+Android implementation is never created, so nothing is fetched either.
 
 The templates still declare `player_image_upload_enabled` (`false`). Player photos were removed from
 the app in #544, so current versions ignore it; removing it from the templates is a separate step,
