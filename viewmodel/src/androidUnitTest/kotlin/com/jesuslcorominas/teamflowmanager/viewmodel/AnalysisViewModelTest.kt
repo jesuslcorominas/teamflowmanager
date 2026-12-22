@@ -316,6 +316,41 @@ class AnalysisViewModelTest {
     }
 
     @Test
+    fun `a period is not empty when only some players have data`() = runTest(testDispatcher) {
+        // Given
+        givenStats(DateRange.ALL, minutes = 90.0, goals = 4)
+        val times = listOf(PlayerTimeStats(makePlayer("1"), 30.0, 1), PlayerTimeStats(makePlayer("2"), 0.0, 0))
+        val goals = listOf(PlayerGoalStats(makePlayer("1"), 2, 1), PlayerGoalStats(makePlayer("2"), 0, 0))
+        every { getPlayerTimeStatsUseCase.invoke(LAST_MONTH) } returns flowOf(times)
+        every { getPlayerGoalStatsUseCase.invoke(LAST_MONTH) } returns flowOf(goals)
+        val viewModel = createViewModel()
+
+        // When
+        viewModel.selectPeriod(AnalysisPeriod.LastMonth)
+        advanceUntilIdle()
+
+        // Then
+        assertEquals(AnalysisUiState.Success(times, goals), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `the previous figures are hidden while the new period loads`() = runTest(testDispatcher) {
+        // Given
+        givenStats(DateRange.ALL, minutes = 90.0, goals = 4)
+        givenStats(LAST_MONTH, minutes = 30.0, goals = 1)
+        every { getPlayerTimeStatsUseCase.invoke(LAST_MONTH) } returns MutableSharedFlow()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // When
+        viewModel.selectPeriod(AnalysisPeriod.LastMonth)
+        advanceUntilIdle()
+
+        // Then
+        assertEquals(AnalysisUiState.Loading, viewModel.uiState.value)
+    }
+
+    @Test
     fun `a late result of the previous period is ignored`() = runTest(testDispatcher) {
         // Given
         givenStats(DateRange.ALL, minutes = 90.0, goals = 4)

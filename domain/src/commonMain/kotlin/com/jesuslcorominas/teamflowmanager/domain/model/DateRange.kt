@@ -1,19 +1,23 @@
 package com.jesuslcorominas.teamflowmanager.domain.model
 
-/** Range of instants in epoch milliseconds. Both limits are inclusive and a null limit is open. */
+/** Range of instants in epoch milliseconds, both limits inclusive. Without limits it covers everything. */
 data class DateRange(
     val startMillis: Long? = null,
     val endMillis: Long? = null,
 ) {
+    init {
+        require((startMillis == null) == (endMillis == null)) { "A range needs both limits or none" }
+    }
+
     val isUnbounded: Boolean
-        get() = startMillis == null && endMillis == null
+        get() = startMillis == null
 
     /** An unknown instant (null) only belongs to the unbounded range. */
     operator fun contains(instantMillis: Long?): Boolean =
         when {
-            isUnbounded -> true
+            startMillis == null || endMillis == null -> true
             instantMillis == null -> false
-            else -> (startMillis == null || instantMillis >= startMillis) && (endMillis == null || instantMillis <= endMillis)
+            else -> instantMillis in startMillis..endMillis
         }
 
     companion object {

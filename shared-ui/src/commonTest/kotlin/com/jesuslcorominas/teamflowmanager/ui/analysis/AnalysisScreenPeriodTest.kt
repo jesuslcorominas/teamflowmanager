@@ -25,11 +25,13 @@ import com.jesuslcorominas.teamflowmanager.ui.test.ComposeUiTestBase
 import com.jesuslcorominas.teamflowmanager.viewmodel.AnalysisViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.KoinApplication
 import org.koin.dsl.module
 import teamflowmanager.shared_ui.generated.resources.Res
+import teamflowmanager.shared_ui.generated.resources.analysis_error
 import teamflowmanager.shared_ui.generated.resources.analysis_goals_tab
 import teamflowmanager.shared_ui.generated.resources.analysis_no_data
 import teamflowmanager.shared_ui.generated.resources.analysis_no_data_in_period
@@ -69,6 +71,18 @@ class AnalysisScreenPeriodTest : ComposeUiTestBase() {
         }
 
     @Test
+    fun `a failed period shows the error and keeps the filter usable`() =
+        runComposeUiTest {
+            setAnalysisScreen(players = listOf(PLAYER), periodsFail = true)
+
+            onNodeWithText(label("lastMonth")).performClick()
+            onNodeWithText(label("error")).assertIsDisplayed()
+
+            onNodeWithText(label("all")).performClick()
+            onNodeWithText(PLAYER.displayName).assertIsDisplayed()
+        }
+
+    @Test
     fun `the filter is visible while the statistics load`() =
         runComposeUiTest {
             setAnalysisScreen(players = null)
@@ -80,10 +94,13 @@ class AnalysisScreenPeriodTest : ComposeUiTestBase() {
     private fun label(key: String) = labels.getValue(key)
 
     /** Null [players] keep the screen loading. */
-    private fun ComposeUiTest.setAnalysisScreen(players: List<Player>?) {
+    private fun ComposeUiTest.setAnalysisScreen(
+        players: List<Player>?,
+        periodsFail: Boolean = false,
+    ) {
         val viewModel =
             AnalysisViewModel(
-                getPlayerTimeStats = TimesOutsideAnyPeriod(players),
+                getPlayerTimeStats = if (periodsFail) FailingPeriods(TimesOutsideAnyPeriod(players)) else TimesOutsideAnyPeriod(players),
                 getPlayerGoalStats = GoalsOutsideAnyPeriod(players),
                 getExportData = NoExportData,
                 getTeam = NoTeam,
@@ -97,6 +114,7 @@ class AnalysisScreenPeriodTest : ComposeUiTestBase() {
                 // Read the labels from the resources: the locale differs between Android and iOS runs.
                 labels["all"] = stringResource(Res.string.analysis_period_all)
                 labels["lastMonth"] = stringResource(Res.string.analysis_period_last_month)
+                labels["error"] = stringResource(Res.string.analysis_error)
                 labels["goalsTab"] = stringResource(Res.string.analysis_goals_tab)
                 labels["noTimes"] = stringResource(Res.string.analysis_no_data)
                 labels["noGoals"] = stringResource(Res.string.analysis_no_goals_data)
@@ -110,6 +128,11 @@ class AnalysisScreenPeriodTest : ComposeUiTestBase() {
     private class TimesOutsideAnyPeriod(private val players: List<Player>?) : GetPlayerTimeStatsUseCase {
         override fun invoke(range: DateRange): Flow<List<PlayerTimeStats>> =
             players?.let { flowOf(it.map { player -> PlayerTimeStats(player, if (range.isUnbounded) 30.0 else 0.0, 1) }) } ?: emptyFlow()
+    }
+
+    private class FailingPeriods(private val unfiltered: GetPlayerTimeStatsUseCase) : GetPlayerTimeStatsUseCase {
+        override fun invoke(range: DateRange): Flow<List<PlayerTimeStats>> =
+            if (range.isUnbounded) unfiltered(range) else flow { error("matches unavailable") }
     }
 
     private class GoalsOutsideAnyPeriod(private val players: List<Player>?) : GetPlayerGoalStatsUseCase {

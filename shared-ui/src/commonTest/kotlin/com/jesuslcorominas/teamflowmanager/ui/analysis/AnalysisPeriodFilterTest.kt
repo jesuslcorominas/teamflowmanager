@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -20,7 +22,13 @@ import com.jesuslcorominas.teamflowmanager.ui.util.DateFormatter
 import com.jesuslcorominas.teamflowmanager.viewmodel.AnalysisPeriod
 import com.jesuslcorominas.teamflowmanager.viewmodel.AnalysisPeriodSelection
 import com.jesuslcorominas.teamflowmanager.viewmodel.toDateRange
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import teamflowmanager.shared_ui.generated.resources.Res
 import teamflowmanager.shared_ui.generated.resources.analysis_period_all
@@ -63,6 +71,24 @@ class AnalysisPeriodFilterTest : ComposeUiTestBase() {
         }
 
     @Test
+    fun `the days picked in the calendar are the ones applied`() =
+        runComposeUiTest {
+            setFilter()
+            val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val firstDay = LocalDate(today.year, today.month, 1)
+
+            onNodeWithText(labels.custom).performScrollTo().performClick()
+            val days = onAllNodes(hasClickAction() and hasText(today.year.toString(), substring = true))
+            days[0].performClick()
+            onNodeWithText(labels.apply).assertIsNotEnabled()
+            days[2].performClick()
+            onNodeWithText(labels.apply).assertIsEnabled().performClick()
+
+            val expected = AnalysisPeriod.Custom(firstDay.utcMidnight(), firstDay.plus(2, DateTimeUnit.DAY).utcMidnight())
+            assertEquals(listOf<AnalysisPeriod>(expected), selectedPeriods)
+        }
+
+    @Test
     fun `an applied custom period shows its dates and can be edited`() =
         runComposeUiTest {
             val period = AnalysisPeriod.Custom(DECEMBER_1, DECEMBER_21)
@@ -75,6 +101,8 @@ class AnalysisPeriodFilterTest : ComposeUiTestBase() {
 
             assertEquals(listOf<AnalysisPeriod>(period), selectedPeriods)
         }
+
+    private fun LocalDate.utcMidnight() = atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 
     private fun DateRange.dates() = "${DateFormatter.formatDate(startMillis!!)} - ${DateFormatter.formatDate(endMillis!!)}"
 
