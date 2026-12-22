@@ -65,14 +65,21 @@ fun MatchCreationWizardScreen(
     var showDefaultCaptainDialog by remember { mutableStateOf(false) }
     var captainForDialog by remember { mutableStateOf<Player?>(null) }
 
-    AppBackHandler(enabled = !showExitDialog) {
-        wizardViewModel.requestBack(onNavigateBack)
+    var hasPendingChanges by remember { mutableStateOf(false) }
+    val onBack = {
+        wizardViewModel.requestBack(
+            onNavigateBack,
+            // The flag outlives the first step, and later steps must rely on the ViewModel alone.
+            hasPendingStepChanges = currentStep == WizardStep.GENERAL_DATA && hasPendingChanges,
+        )
     }
+
+    AppBackHandler(enabled = !showExitDialog, onBack = onBack)
 
     // iOS draws the back arrow in its own row so the step title starts below it (#515).
     // On Android IosBackButton emits nothing, so the content Box takes the full height as before.
     Column(modifier = Modifier.fillMaxSize()) {
-        IosBackButton(onBack = { wizardViewModel.requestBack(onNavigateBack) })
+        IosBackButton(onBack = onBack)
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             when (val state = uiState) {
                 is MatchCreationWizardUiState.Loading -> Loading()
@@ -102,7 +109,8 @@ fun MatchCreationWizardScreen(
                                     periodTypeSelectable = wizardViewModel.isPeriodTypeSelectable(),
                                     periodDurationMinutes = wizardViewModel.getPeriodDurationMinutes(),
                                     onNext = { wizardViewModel.goToNextStep() },
-                                    onCancel = { hasPendingChanges -> wizardViewModel.requestBack(onNavigateBack, hasPendingChanges) },
+                                    onCancel = { pendingChanges -> wizardViewModel.requestBack(onNavigateBack, pendingChanges) },
+                                    onPendingChangesChange = { hasPendingChanges = it },
                                     initialIsHome = isHome,
                                     initialIsHomeManuallySet = wizardViewModel.isHomeLocked(),
                                     onIsHomeChanged = { wizardViewModel.setIsHome(it) },
