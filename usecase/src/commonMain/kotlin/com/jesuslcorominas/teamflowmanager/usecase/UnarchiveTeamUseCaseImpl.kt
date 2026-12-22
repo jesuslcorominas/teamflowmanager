@@ -24,8 +24,11 @@ internal class UnarchiveTeamUseCaseImpl(
         val clubId = team.clubId ?: return null
 
         val isStillMember = clubMemberRepository.getClubMemberByUserIdAndClub(coachId, clubId) != null
+        val clubTeams = teamRepository.getTeamsByClub(clubId).first()
+        // A failed read arrives as an empty list; going on would forget the coach or give them two teams
+        check(clubTeams.any { it.id == team.id }) { "Could not read the teams of the club" }
         // The app resolves a coach to a single team, so they cannot get this one back on top of another
-        val coachesAnotherTeam = teamRepository.getTeamsByClub(clubId).first().any { it.id != team.id && it.coachId == coachId }
+        val coachesAnotherTeam = clubTeams.any { it.id != team.id && it.coachId == coachId }
 
         return coachId.takeIf { isStillMember && !coachesAnotherTeam }
     }

@@ -124,6 +124,21 @@ class UnarchiveTeamUseCaseTest {
         assertFailsWithoutWriting()
     }
 
+    @Test
+    fun `the coach is not forgotten when their membership cannot be read`() = runTest {
+        coEvery { clubMemberRepository.getClubMemberByUserIdAndClub("coach1", "club1") } throws
+            IllegalStateException("offline")
+
+        assertFailsWithoutWriting()
+    }
+
+    @Test
+    fun `the team stays archived when the teams of the club cannot be read`() = runTest {
+        every { teamRepository.getTeamsByClub("club1") } returns flowOf(emptyList())
+
+        assertFailsWithoutWriting()
+    }
+
     private suspend fun assertFailsWithoutWriting() {
         assertTrue(runCatching { useCase("team1") }.isFailure)
         coVerify(exactly = 0) { teamRepository.unarchiveTeam(any(), any()) }
