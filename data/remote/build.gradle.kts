@@ -43,7 +43,6 @@ kotlin {
                 // Firebase (Android only)
                 implementation(libs.firebase.auth.ktx)
                 implementation(libs.firebase.firestore.ktx)
-                implementation(libs.firebase.storage.ktx)
                 implementation(libs.firebase.messaging.ktx)
             }
         }

@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +56,6 @@ import teamflowmanager.shared_ui.generated.resources.next
 import teamflowmanager.shared_ui.generated.resources.number
 import teamflowmanager.shared_ui.generated.resources.number_required
 import teamflowmanager.shared_ui.generated.resources.player_data_step_title
-import teamflowmanager.shared_ui.generated.resources.tap_to_add_photo
 
 @Composable
 actual fun PlayerDataStep(
@@ -63,14 +63,13 @@ actual fun PlayerDataStep(
     initialLastName: String,
     initialNumber: String,
     initialIsCaptain: Boolean,
-    initialImageUri: String?,
-    isImageUploadEnabled: Boolean,
     numberRuleError: PlayerNumberError?,
     isValidatingNumber: Boolean,
     onNumberEdited: () -> Unit,
-    onDataChanged: (String, String, String, Boolean, String?) -> Unit,
+    onDataChanged: (String, String, String, Boolean) -> Unit,
     onNext: () -> Unit,
     onCancel: (hasPendingChanges: Boolean) -> Unit,
+    onPendingChangesChange: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -98,10 +97,24 @@ actual fun PlayerDataStep(
         numberError = if (number.isBlank()) numberRequired else null
 
         if (firstNameError == null && numberError == null) {
-            onDataChanged(firstName, lastName, number, isCaptain, initialImageUri)
+            onDataChanged(firstName, lastName, number, isCaptain)
             onNext()
         }
     }
+
+    // These edits only reach the ViewModel on "Next", so the screen needs them for back navigation.
+    val hasPendingChanges =
+        hasPendingPlayerDataChanges(
+            firstName = firstName,
+            lastName = lastName,
+            number = number,
+            isCaptain = isCaptain,
+            initialFirstName = initialFirstName,
+            initialLastName = initialLastName,
+            initialNumber = initialNumber,
+            initialIsCaptain = initialIsCaptain,
+        )
+    LaunchedEffect(hasPendingChanges) { onPendingChangesChange(hasPendingChanges) }
 
     Column(
         modifier =
@@ -144,16 +157,6 @@ actual fun PlayerDataStep(
                         contentDescription = null,
                         modifier = Modifier.size(60.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                // No picker on iOS yet (#360), so the hint only shows if one is ever offered.
-                if (isImageUploadEnabled) {
-                    Spacer(modifier = Modifier.height(TFMSpacing.spacing01))
-                    Text(
-                        text = stringResource(Res.string.tap_to_add_photo),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -233,20 +236,7 @@ actual fun PlayerDataStep(
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(
-                onClick = {
-                    onCancel(
-                        hasPendingPlayerDataChanges(
-                            firstName = firstName,
-                            lastName = lastName,
-                            number = number,
-                            isCaptain = isCaptain,
-                            initialFirstName = initialFirstName,
-                            initialLastName = initialLastName,
-                            initialNumber = initialNumber,
-                            initialIsCaptain = initialIsCaptain,
-                        ),
-                    )
-                },
+                onClick = { onCancel(hasPendingChanges) },
             ) { Text(stringResource(Res.string.cancel)) }
             Button(onClick = validateAndNext, enabled = !isValidatingNumber) { Text(stringResource(Res.string.next)) }
         }

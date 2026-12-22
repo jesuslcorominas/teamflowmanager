@@ -8,7 +8,6 @@ data class Player(
     val positions: List<Position>,
     val teamId: String,
     val isCaptain: Boolean,
-    val imageUri: String? = null,
     val deleted: Boolean = false,
 ) {
     /**

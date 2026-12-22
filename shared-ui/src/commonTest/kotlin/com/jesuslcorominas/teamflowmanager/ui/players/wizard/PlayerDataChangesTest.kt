@@ -14,7 +14,6 @@ class PlayerDataChangesTest {
         lastName: String = "",
         number: String = "",
         isCaptain: Boolean = false,
-        imageUri: String? = null,
     ) = hasPendingPlayerDataChanges(
         firstName = firstName,
         lastName = lastName,
@@ -24,8 +23,6 @@ class PlayerDataChangesTest {
         initialLastName = "",
         initialNumber = "",
         initialIsCaptain = false,
-        imageUri = imageUri,
-        initialImageUri = null,
     )
 
     private fun existingPlayer(
@@ -33,7 +30,6 @@ class PlayerDataChangesTest {
         lastName: String = "Doe",
         number: String = "10",
         isCaptain: Boolean = false,
-        imageUri: String? = "gs://bucket/john.jpg",
     ) = hasPendingPlayerDataChanges(
         firstName = firstName,
         lastName = lastName,
@@ -43,8 +39,6 @@ class PlayerDataChangesTest {
         initialLastName = "Doe",
         initialNumber = "10",
         initialIsCaptain = false,
-        imageUri = imageUri,
-        initialImageUri = "gs://bucket/john.jpg",
     )
 
     @Test
@@ -58,7 +52,6 @@ class PlayerDataChangesTest {
         assertTrue(newPlayer(lastName = "Smith"))
         assertTrue(newPlayer(number = "7"))
         assertTrue(newPlayer(isCaptain = true))
-        assertTrue(newPlayer(imageUri = "content://photo"))
     }
 
     @Test
@@ -72,22 +65,5 @@ class PlayerDataChangesTest {
         assertTrue(existingPlayer(lastName = "Roe"))
         assertTrue(existingPlayer(number = "11"))
         assertTrue(existingPlayer(isCaptain = true))
-        assertTrue(existingPlayer(imageUri = null))
-    }
-
-    @Test
-    fun `without image arguments only the text fields and captain count`() {
-        val untouched =
-            hasPendingPlayerDataChanges(
-                firstName = "John",
-                lastName = "Doe",
-                number = "10",
-                isCaptain = true,
-                initialFirstName = "John",
-                initialLastName = "Doe",
-                initialNumber = "10",
-                initialIsCaptain = true,
-            )
-        assertFalse(untouched)
     }
 }

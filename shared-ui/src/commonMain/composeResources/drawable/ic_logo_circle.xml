@@ -1,0 +1,21 @@
+<!--
+  The app icon's background circle: the bottom layer of the animated splash logo.
+
+  Paths copied verbatim from ic_launcher.xml. The four ic_logo_* layers share the same frame, a
+  square centred on the circle's centre (297.64, 298.92), so they line up when stacked and each one
+  turns on the logo's axis. It leaves a margin of 10 around the circle: flush with the frame, the
+  circle's edge would be cut flat.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="150dp"
+    android:height="150dp"
+    android:viewportWidth="570.06"
+    android:viewportHeight="570.06">
+    <group
+        android:translateX="-12.61"
+        android:translateY="-13.89">
+        <path
+            android:fillColor="#FF001933"
+            android:pathData="M297.64,298.92m-275.03,0a275.03,275.03 0,1 1,550.06 0a275.03,275.03 0,1 1,-550.06 0" />
+    </group>
+</vector>

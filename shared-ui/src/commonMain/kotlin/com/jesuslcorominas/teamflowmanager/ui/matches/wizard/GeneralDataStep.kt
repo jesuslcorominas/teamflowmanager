@@ -101,6 +101,7 @@ fun GeneralDataStep(
     initialIsHome: Boolean = true,
     initialIsHomeManuallySet: Boolean = false,
     onIsHomeChanged: (Boolean) -> Unit = {},
+    onPendingChangesChange: (Boolean) -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -155,6 +156,26 @@ fun GeneralDataStep(
         remember(selectedTimeMillis) {
             selectedTimeMillis?.let { DateFormatter.formatTimeOfDay(it) } ?: ""
         }
+
+    // These edits only reach the ViewModel on "Next", so the screen needs them for back navigation.
+    val hasPendingChanges =
+        hasPendingGeneralDataChanges(
+            opponent = opponent,
+            location = location,
+            dateMillis = selectedDateMillis,
+            timeMillis = selectedTimeMillis,
+            numberOfPeriods = numberOfPeriods,
+            isHome = isHome,
+            initialOpponent = initialOpponent,
+            initialLocation = initialLocation,
+            initialDate = initialDate,
+            initialTime = initialTime,
+            initialNumberOfPeriods = initialNumberOfPeriods,
+            initialIsHome = initialIsHome,
+            defaultDateMillis = defaultDateMillis,
+            defaultTimeMillis = defaultTimeMillis,
+        )
+    LaunchedEffect(hasPendingChanges) { onPendingChangesChange(hasPendingChanges) }
 
     Column(
         modifier = modifier.fillMaxSize(),
@@ -397,26 +418,7 @@ fun GeneralDataStep(
             horizontalArrangement = Arrangement.spacedBy(TFMSpacing.spacing02),
         ) {
             Button(
-                onClick = {
-                    onCancel(
-                        hasPendingGeneralDataChanges(
-                            opponent = opponent,
-                            location = location,
-                            dateMillis = selectedDateMillis,
-                            timeMillis = selectedTimeMillis,
-                            numberOfPeriods = numberOfPeriods,
-                            isHome = isHome,
-                            initialOpponent = initialOpponent,
-                            initialLocation = initialLocation,
-                            initialDate = initialDate,
-                            initialTime = initialTime,
-                            initialNumberOfPeriods = initialNumberOfPeriods,
-                            initialIsHome = initialIsHome,
-                            defaultDateMillis = defaultDateMillis,
-                            defaultTimeMillis = defaultTimeMillis,
-                        ),
-                    )
-                },
+                onClick = { onCancel(hasPendingChanges) },
                 modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(Res.string.cancel))

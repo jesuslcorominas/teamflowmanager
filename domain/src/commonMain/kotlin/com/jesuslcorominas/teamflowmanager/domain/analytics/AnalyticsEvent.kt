@@ -22,7 +22,6 @@ object AnalyticsEvent {
     const val PLAYER_CREATED = "player_created"
     const val PLAYER_UPDATED = "player_updated"
     const val PLAYER_DELETED = "player_deleted"
-    const val PLAYER_PHOTO_ADDED = "player_photo_added"
 
     // Match Management Events
     const val MATCH_CREATED = "match_created"

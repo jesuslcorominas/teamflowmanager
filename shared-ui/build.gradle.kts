@@ -36,7 +36,6 @@ kotlin {
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.coil.compose)
                 implementation(libs.compose.google.fonts)
-                implementation(libs.firebase.storage.ktx)
             }
         }
         val iosMain by creating {
@@ -58,6 +57,7 @@ kotlin {
             dependencies {
                 implementation(libs.robolectric)
                 implementation(libs.androidx.compose.ui.test.manifest.kmp)
+                implementation(libs.mockk)
             }
         }
         val iosTest by creating {
@@ -71,7 +71,6 @@ kotlin {
 dependencies {
     add("commonMainImplementation", project(":viewmodel"))
     add("commonMainImplementation", project(":domain"))
-    add("androidMainImplementation", platform(libs.firebase.bom))
 }
 
 android {
