@@ -25,6 +25,8 @@ class TeamFirestoreDataSourceImpl(
         private const val CLUB_ID_FIELD = "clubId"
         private const val ASSIGNED_COACH_ID_FIELD = "assignedCoachId"
         private const val PENDING_COACH_EMAIL_FIELD = "pendingCoachEmail"
+        private const val ARCHIVED_FIELD = "archived"
+        private const val ARCHIVED_COACH_ID_FIELD = "archivedCoachId"
     }
 
     private suspend fun currentUserId(): String? = firebaseAuth.currentUser?.uid
@@ -180,5 +182,30 @@ class TeamFirestoreDataSourceImpl(
         // Same field as Android: the document stores the coach as assignedCoachId. Writing "coachId"
         // left a stray field and, for a president, the security rules rejected the update.
         firestore.collection(TEAMS_COLLECTION).document(teamId).update(ASSIGNED_COACH_ID_FIELD to null)
+    }
+
+    override suspend fun archiveTeam(
+        teamId: String,
+        coachId: String?,
+    ) = updateArchiveState(teamId, archived = true, assignedCoachId = null, archivedCoachId = coachId)
+
+    override suspend fun unarchiveTeam(
+        teamId: String,
+        coachId: String?,
+    ) = updateArchiveState(teamId, archived = false, assignedCoachId = coachId, archivedCoachId = null)
+
+    // The three fields change in a single write: an archived team must never keep an assigned coach.
+    private suspend fun updateArchiveState(
+        teamId: String,
+        archived: Boolean,
+        assignedCoachId: String?,
+        archivedCoachId: String?,
+    ) {
+        require(teamId.isNotBlank()) { "Team ID cannot be blank" }
+        firestore.collection(TEAMS_COLLECTION).document(teamId).update(
+            ARCHIVED_FIELD to archived,
+            ASSIGNED_COACH_ID_FIELD to assignedCoachId,
+            ARCHIVED_COACH_ID_FIELD to archivedCoachId,
+        )
     }
 }

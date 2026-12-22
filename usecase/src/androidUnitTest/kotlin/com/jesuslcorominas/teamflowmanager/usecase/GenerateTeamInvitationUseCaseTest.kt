@@ -10,6 +10,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.GetCurrentUserUseCase
 import com.jesuslcorominas.teamflowmanager.usecase.repository.ClubMemberRepository
 import com.jesuslcorominas.teamflowmanager.usecase.repository.TeamRepository
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -89,5 +90,16 @@ class GenerateTeamInvitationUseCaseTest {
         val result = useCase.invoke("team_fs_1", "Team A")
 
         assertEquals(invitationLink, result)
+    }
+
+    @Test
+    fun `generating an invitation for an archived team fails`() = runTest {
+        coEvery { getCurrentUser() } returns flowOf(user)
+        coEvery { teamRepository.getTeamById("team_fs_1") } returns team.copy(archived = true)
+
+        val result = runCatching { useCase("team_fs_1", "Team A") }
+
+        assertEquals("Team is archived", result.exceptionOrNull()?.message)
+        coVerify(exactly = 0) { teamRepository.generateTeamInvitationLink(any(), any()) }
     }
 }

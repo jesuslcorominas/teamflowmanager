@@ -320,4 +320,34 @@ class TeamFirestoreDataSourceImpl(
             throw e
         }
     }
+
+    override suspend fun archiveTeam(
+        teamId: String,
+        coachId: String?,
+    ) = updateArchiveState(teamId, archived = true, assignedCoachId = null, archivedCoachId = coachId)
+
+    override suspend fun unarchiveTeam(
+        teamId: String,
+        coachId: String?,
+    ) = updateArchiveState(teamId, archived = false, assignedCoachId = coachId, archivedCoachId = null)
+
+    // The three fields change in a single write: an archived team must never keep an assigned coach.
+    private suspend fun updateArchiveState(
+        teamId: String,
+        archived: Boolean,
+        assignedCoachId: String?,
+        archivedCoachId: String?,
+    ) {
+        require(teamId.isNotBlank()) { "Team ID cannot be blank" }
+        firestore.collection(TEAMS_COLLECTION)
+            .document(teamId)
+            .update(
+                mapOf(
+                    "archived" to archived,
+                    "assignedCoachId" to assignedCoachId,
+                    "archivedCoachId" to archivedCoachId,
+                ),
+            )
+            .await()
+    }
 }

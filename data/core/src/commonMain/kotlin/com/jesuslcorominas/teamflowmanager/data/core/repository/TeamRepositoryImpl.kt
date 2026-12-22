@@ -63,4 +63,18 @@ internal class TeamRepositoryImpl(
     override suspend fun clearTeamCoach(teamId: String) {
         teamDataSource.clearTeamCoach(teamId)
     }
+
+    override suspend fun archiveTeam(
+        teamId: String,
+        coachId: String?,
+    ) {
+        teamDataSource.archiveTeam(teamId, coachId)
+    }
+
+    override suspend fun unarchiveTeam(
+        teamId: String,
+        coachId: String?,
+    ) {
+        teamDataSource.unarchiveTeam(teamId, coachId)
+    }
 }

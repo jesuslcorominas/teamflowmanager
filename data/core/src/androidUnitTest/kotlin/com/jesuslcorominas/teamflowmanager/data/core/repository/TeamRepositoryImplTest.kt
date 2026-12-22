@@ -235,4 +235,20 @@ class TeamRepositoryImplTest {
         assertEquals(expectedLink, result)
         coVerify { dynamicLinkDataSource.generateTeamInvitationLink(teamFirestoreId, teamName) }
     }
+
+    // --- archiveTeam / unarchiveTeam ---
+
+    @Test
+    fun `givenTeamAndCoach_whenArchiveTeam_thenDelegatesToDataSource`() = runTest {
+        repository.archiveTeam("team-id", "coach-id")
+
+        coVerify { teamDataSource.archiveTeam("team-id", "coach-id") }
+    }
+
+    @Test
+    fun `givenTeamAndCoach_whenUnarchiveTeam_thenDelegatesToDataSource`() = runTest {
+        repository.unarchiveTeam("team-id", "coach-id")
+
+        coVerify { teamDataSource.unarchiveTeam("team-id", "coach-id") }
+    }
 }
