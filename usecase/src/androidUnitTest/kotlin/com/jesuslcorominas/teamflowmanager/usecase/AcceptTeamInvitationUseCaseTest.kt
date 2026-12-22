@@ -120,4 +120,15 @@ class AcceptTeamInvitationUseCaseTest {
             )
         }
     }
+
+    @Test
+    fun `accepting the invitation of an archived team fails without writing`() = runTest {
+        coEvery { getCurrentUser() } returns flowOf(coach)
+        coEvery { teamRepository.getTeamById("team_fs_1") } returns team.copy(archived = true)
+
+        val result = runCatching { useCase("team_fs_1") }
+
+        assertEquals("Team is archived", result.exceptionOrNull()?.message)
+        coVerify(exactly = 0) { teamRepository.updateTeamCoachId(any(), any()) }
+    }
 }

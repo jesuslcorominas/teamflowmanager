@@ -143,6 +143,14 @@
     <string name="team_filter_all">Todos</string>
     <string name="team_filter_with_coach">Con entrenador</string>
     <string name="team_filter_without_coach">Sin entrenador</string>
+    <string name="team_filter_archived">Archivados</string>
+    <string name="archive_team">Archivar equipo</string>
+    <string name="unarchive_team">Desarchivar</string>
+    <string name="archive_team_confirm_message">El entrenador dejará de ver el equipo. No se borra nada y podrás desarchivarlo cuando quieras desde el filtro Archivados.</string>
+    <string name="archive_team_match_in_progress">Este equipo tiene un partido en curso y el entrenador no podrá terminarlo.</string>
+    <string name="archive_team_confirm">Archivar</string>
+    <string name="archive_team_error_message">No se ha podido guardar el cambio. Comprueba tu conexión a internet e inténtalo de nuevo.</string>
+    <string name="no_archived_teams">No hay equipos archivados</string>
     <string name="search_team_placeholder">Busca equipos por nombre</string>
     <string name="error_loading_teams">No se han podido cargar los equipos. Por favor, comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="no_club_membership_teams_error">Necesitas unirte o crear un club primero para ver los equipos.</string>

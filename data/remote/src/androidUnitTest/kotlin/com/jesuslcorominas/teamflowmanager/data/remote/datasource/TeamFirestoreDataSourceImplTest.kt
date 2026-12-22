@@ -22,6 +22,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.slot
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -855,5 +856,59 @@ class TeamFirestoreDataSourceImplTest {
 
         assertNotNull(result)
         assertEquals("Test Team", result!!.name)
+    }
+
+    private fun mockTeamUpdate(): DocumentReference {
+        mockkStatic("kotlinx.coroutines.tasks.TasksKt")
+        val teamsCollection = mockk<CollectionReference>()
+        val teamDocRef = mockk<DocumentReference>()
+        val task = mockk<Task<Void>>()
+        every { mockFirestore.collection("teams") } returns teamsCollection
+        every { teamsCollection.document("team-id") } returns teamDocRef
+        every { teamDocRef.update(any<Map<String, Any?>>()) } returns task
+        coEvery { task.await() } returns mockk()
+        return teamDocRef
+    }
+
+    @Test
+    fun `archiveTeam detaches the coach and remembers it in a single write`() = runTest {
+        val teamDocRef = mockTeamUpdate()
+
+        dataSource.archiveTeam("team-id", "coach-id")
+
+        verify(exactly = 1) {
+            teamDocRef.update(
+                mapOf("archived" to true, "assignedCoachId" to null, "archivedCoachId" to "coach-id"),
+            )
+        }
+    }
+
+    @Test
+    fun `unarchiveTeam gives the coach back and forgets it in a single write`() = runTest {
+        val teamDocRef = mockTeamUpdate()
+
+        dataSource.unarchiveTeam("team-id", "coach-id")
+
+        verify(exactly = 1) {
+            teamDocRef.update(
+                mapOf("archived" to false, "assignedCoachId" to "coach-id", "archivedCoachId" to null),
+            )
+        }
+    }
+
+    @Test
+    fun `archiveTeam propagates a write failure`() = runTest {
+        mockkStatic("kotlinx.coroutines.tasks.TasksKt")
+        val teamsCollection = mockk<CollectionReference>()
+        val teamDocRef = mockk<DocumentReference>()
+        val task = mockk<Task<Void>>()
+        every { mockFirestore.collection("teams") } returns teamsCollection
+        every { teamsCollection.document("team-id") } returns teamDocRef
+        every { teamDocRef.update(any<Map<String, Any?>>()) } returns task
+        coEvery { task.await() } throws IllegalStateException("denied")
+
+        val result = runCatching { dataSource.archiveTeam("team-id", null) }
+
+        assertEquals("denied", result.exceptionOrNull()?.message)
     }
 }

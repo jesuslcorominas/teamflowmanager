@@ -29,6 +29,8 @@ internal class CreatePendingCoachAssignmentUseCaseImpl(
             teamRepository.getTeamById(teamId)
                 ?: throw IllegalArgumentException("Team not found: $teamId")
 
+        require(!team.archived) { "Team is archived" }
+
         val clubId =
             team.clubId
                 ?: throw IllegalArgumentException("Team must belong to a club")

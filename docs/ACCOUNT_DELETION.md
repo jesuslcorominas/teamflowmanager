@@ -71,6 +71,9 @@ La política implementada es, por tanto:
   `assignedCoachId = null`, y se borra el `pendingCoachAssignments/{teamId}` si apuntaba a él.
   Sus jugadores, partidos e histórico **no se tocan**: pertenecen al club, que sigue siendo el
   responsable del tratamiento de esos datos.
+- **Equipo archivado que recuerda al usuario en `archivedCoachId`**, si su club sobrevive →
+  `archivedCoachId = null`, y se limpian su email y su asignación pendientes como en un equipo
+  liberado. El equipo sigue archivado.
 - **Equipo sin club, o cuyo club se borra** → el equipo se **borra entero** en cascada.
 
 ### Por qué es coherente con el RGPD

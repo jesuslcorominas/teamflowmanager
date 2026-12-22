@@ -150,6 +150,8 @@ val iosModule =
                 getMatchesByTeam = get(),
                 createPendingCoachAssignment = get(),
                 deletePendingCoachAssignment = get(),
+                archiveTeamUseCase = get(),
+                unarchiveTeamUseCase = get(),
             )
         }
         factory {

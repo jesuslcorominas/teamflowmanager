@@ -37,6 +37,10 @@ internal class AcceptTeamInvitationUseCaseImpl(
             teamRepository.getTeamById(teamId)
                 ?: throw IllegalArgumentException("Team not found: $teamId")
 
+        require(!team.archived) {
+            "Team is archived"
+        }
+
         // Verify team has no coach yet
         require(team.coachId == null) {
             "Team already has a coach assigned"

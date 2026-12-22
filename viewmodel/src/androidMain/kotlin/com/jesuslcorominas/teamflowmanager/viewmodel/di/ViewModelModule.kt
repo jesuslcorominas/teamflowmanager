@@ -146,6 +146,8 @@ val viewModelModule =
                 getMatchesByTeam = get(),
                 createPendingCoachAssignment = get(),
                 deletePendingCoachAssignment = get(),
+                archiveTeamUseCase = get(),
+                unarchiveTeamUseCase = get(),
             )
         }
         viewModel {

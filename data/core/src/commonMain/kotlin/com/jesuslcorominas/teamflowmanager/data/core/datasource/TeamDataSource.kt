@@ -85,4 +85,24 @@ interface TeamDataSource {
     )
 
     suspend fun clearTeamCoach(teamId: String)
+
+    /**
+     * Archive a team, detaching its coach in the same write.
+     * @param teamId The identifier of the team
+     * @param coachId The coach the team has now, remembered so it can be restored (null if none)
+     */
+    suspend fun archiveTeam(
+        teamId: String,
+        coachId: String?,
+    )
+
+    /**
+     * Unarchive a team and forget the remembered coach.
+     * @param teamId The identifier of the team
+     * @param coachId The coach to give the team back to (null to leave it without one)
+     */
+    suspend fun unarchiveTeam(
+        teamId: String,
+        coachId: String?,
+    )
 }

@@ -18,6 +18,8 @@ data class TeamFirestoreModel(
     val assignedCoachId: String? = null,
     val pendingCoachEmail: String? = null,
     val clubId: String? = null,
+    val archived: Boolean = false,
+    val archivedCoachId: String? = null,
 ) {
     // No-arg constructor required by Firestore
     constructor() : this(
@@ -30,6 +32,8 @@ data class TeamFirestoreModel(
         assignedCoachId = null,
         pendingCoachEmail = null,
         clubId = null,
+        archived = false,
+        archivedCoachId = null,
     )
 }
 
@@ -44,6 +48,8 @@ fun TeamFirestoreModel.toDomain(): Team =
         coachId = assignedCoachId,
         pendingCoachEmail = pendingCoachEmail?.takeIf { it.isNotEmpty() },
         clubId = clubId?.takeIf { it.isNotEmpty() },
+        archived = archived,
+        archivedCoachId = archivedCoachId,
     )
 
 fun Team.toFirestoreModel(): TeamFirestoreModel =
@@ -56,4 +62,6 @@ fun Team.toFirestoreModel(): TeamFirestoreModel =
         teamType = teamType.players,
         assignedCoachId = coachId,
         clubId = clubId,
+        archived = archived,
+        archivedCoachId = archivedCoachId,
     )

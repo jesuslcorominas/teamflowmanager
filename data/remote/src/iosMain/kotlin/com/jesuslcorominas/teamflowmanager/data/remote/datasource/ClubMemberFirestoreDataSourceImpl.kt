@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlin.coroutines.cancellation.CancellationException
 
 class ClubMemberFirestoreDataSourceImpl(
     private val firestore: FirebaseFirestore,
@@ -71,16 +70,11 @@ class ClubMemberFirestoreDataSourceImpl(
     override suspend fun getClubMemberByUserIdAndClub(
         userId: String,
         clubId: String,
-    ): ClubMember? =
-        try {
-            val docId = "${userId}_$clubId"
-            val doc = firestore.collection(CLUB_MEMBERS_COLLECTION).document(docId).get()
-            if (doc.exists) doc.data<ClubMemberFirestoreModel>().copy(id = doc.id).toDomain() else null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
+    ): ClubMember? {
+        // As on Android, a failed read throws: null means the user is not a member of the club.
+        val doc = firestore.collection(CLUB_MEMBERS_COLLECTION).document("${userId}_$clubId").get()
+        return if (doc.exists) doc.data<ClubMemberFirestoreModel>().copy(id = doc.id).toDomain() else null
+    }
 
     // Write operations mirror the Android implementation. The document id is always
     // "userId_clubId": the Firestore security rules require that format.
