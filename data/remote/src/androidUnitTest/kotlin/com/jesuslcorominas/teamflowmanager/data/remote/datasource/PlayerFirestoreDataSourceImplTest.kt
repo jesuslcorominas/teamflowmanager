@@ -15,7 +15,6 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
-import com.jesuslcorominas.teamflowmanager.data.core.datasource.ImageStorageDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.PlayerFirestoreModel
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import io.mockk.coEvery
@@ -24,6 +23,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -40,7 +40,6 @@ class PlayerFirestoreDataSourceImplTest {
     private val mockFirestore = mockk<FirebaseFirestore>()
     private val mockAuth = mockk<FirebaseAuth>()
     private val mockUser = mockk<FirebaseUser>()
-    private val mockImageStorage = mockk<ImageStorageDataSource>()
     private val mockListenerRegistration = mockk<ListenerRegistration>(relaxed = true)
     private lateinit var dataSource: PlayerFirestoreDataSourceImpl
 
@@ -58,7 +57,7 @@ class PlayerFirestoreDataSourceImplTest {
         every { Log.e(any(), any(), any()) } returns 0
         every { Log.i(any(), any()) } returns 0
 
-        dataSource = PlayerFirestoreDataSourceImpl(mockFirestore, mockAuth, mockImageStorage)
+        dataSource = PlayerFirestoreDataSourceImpl(mockFirestore, mockAuth)
     }
 
     private fun setupUserWithTeam(userId: String = "user-123", teamDocId: String = "team-doc-id") {
@@ -316,7 +315,6 @@ class PlayerFirestoreDataSourceImplTest {
         coEvery { voidTask.await() } returns mockk()
 
         val player = mockk<Player>(relaxed = true)
-        every { player.imageUri } returns null
 
         val result = dataSource.insertPlayer(player)
 
@@ -338,76 +336,6 @@ class PlayerFirestoreDataSourceImplTest {
 
         // Should not throw when player not found (Firestore just updates or fails silently)
         dataSource.deletePlayer("99999")
-    }
-
-    @Test
-    fun `givenFirebaseStorageUrl_whenUploadPlayerImageIfNeeded_thenReturnsOriginalUrl`() = runTest {
-        setupUserWithTeam()
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerDocRef = mockk<DocumentReference>()
-        every { playerDocRef.id } returns "player-doc-id"
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.document() } returns playerDocRef
-
-        val voidTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns voidTask
-        coEvery { voidTask.await() } returns mockk()
-
-        val firebaseUrl = "https://firebasestorage.googleapis.com/v0/b/bucket/o/image.jpg"
-        val player = mockk<Player>(relaxed = true)
-        every { player.imageUri } returns firebaseUrl
-
-        val result = dataSource.insertPlayer(player)
-
-        // Should succeed without calling imageStorageDataSource.uploadImage
-        assertTrue(result.isNotEmpty())
-    }
-
-    @Test
-    fun `givenNullImageUri_whenUploadPlayerImageIfNeeded_thenReturnsNull`() = runTest {
-        setupUserWithTeam()
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerDocRef = mockk<DocumentReference>()
-        every { playerDocRef.id } returns "player-doc-id"
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.document() } returns playerDocRef
-
-        val voidTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns voidTask
-        coEvery { voidTask.await() } returns mockk()
-
-        val player = mockk<Player>(relaxed = true)
-        every { player.imageUri } returns null
-
-        val result = dataSource.insertPlayer(player)
-
-        assertTrue(result.isNotEmpty())
-    }
-
-    @Test
-    fun `givenLocalImageUri_whenUploadPlayerImageIfNeeded_thenUploadsImage`() = runTest {
-        setupUserWithTeam()
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerDocRef = mockk<DocumentReference>()
-        every { playerDocRef.id } returns "player-doc-id"
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.document() } returns playerDocRef
-
-        val voidTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns voidTask
-        coEvery { voidTask.await() } returns mockk()
-
-        coEvery { mockImageStorage.uploadImage(any(), any()) } returns "https://firebasestorage.googleapis.com/uploaded.jpg"
-
-        val player = mockk<Player>(relaxed = true)
-        every { player.imageUri } returns "content://media/image.jpg"
-
-        val result = dataSource.insertPlayer(player)
-
-        assertTrue(result.isNotEmpty())
     }
 
     @Test
@@ -575,209 +503,78 @@ class PlayerFirestoreDataSourceImplTest {
         dataSource.removePlayerAsCaptain("99999")
     }
 
-    @Test
-    fun `givenValidPlayerWithSameImage_whenUpdatePlayer_thenSucceeds`() = runTest {
-        setupUserWithTeam()
+    // --- updatePlayer: the stored photo reference must survive the full document write (#544) ---
 
-        val existingImageUrl = "https://firebasestorage.googleapis.com/v0/b/bucket/o/image.jpg"
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerQuery = mockk<Query>()
-        val playerSnapshot = mockk<QuerySnapshot>()
-        val playerDoc = mockk<DocumentSnapshot>()
-        val playerDocRef = mockk<DocumentReference>()
-
-        val playerModel = PlayerFirestoreModel(
+    private val editedPlayer =
+        Player(
             id = "player-doc-id",
-            teamId = "team-doc-id",
-            firstName = "Player",
+            firstName = "Edited",
             lastName = "One",
-            deleted = false,
-            imageUri = existingImageUrl
+            number = 9,
+            positions = emptyList(),
+            teamId = "",
+            isCaptain = false,
         )
 
+    private fun setupStoredPlayer(read: Task<DocumentSnapshot>): DocumentReference {
+        val playersCollection = mockk<CollectionReference>()
+        val playerDocRef = mockk<DocumentReference>()
         every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.whereEqualTo("teamId", "team-doc-id") } returns playerQuery
-        val playerTask = mockk<Task<QuerySnapshot>>()
-        every { playerQuery.get() } returns playerTask
-        coEvery { playerTask.await() } returns playerSnapshot
-        every { playerSnapshot.documents } returns listOf(playerDoc)
-        every { playerDoc.id } returns "player-doc-id"
-        every { playerDoc.toObject(PlayerFirestoreModel::class.java) } returns playerModel
-
         every { playersCollection.document("player-doc-id") } returns playerDocRef
+        every { playerDocRef.get() } returns read
         val setTask = mockk<Task<Void>>()
         every { playerDocRef.set(any()) } returns setTask
         coEvery { setTask.await() } returns mockk()
+        return playerDocRef
+    }
 
-        val player = mockk<Player>(relaxed = true)
-        every { player.id } returns "player-doc-id"
-        every { player.imageUri } returns existingImageUrl
+    private fun updateAndCaptureWrite(storedImageUri: String?): PlayerFirestoreModel {
+        setupUserWithTeam()
+        val storedDoc = mockk<DocumentSnapshot>()
+        // getString returns null both when the field is missing and when the document does not exist.
+        every { storedDoc.getString("imageUri") } returns storedImageUri
+        val readTask = mockk<Task<DocumentSnapshot>>()
+        coEvery { readTask.await() } returns storedDoc
+        val playerDocRef = setupStoredPlayer(readTask)
 
-        dataSource.updatePlayer(player)
+        runTest { dataSource.updatePlayer(editedPlayer) }
+
+        val written = slot<Any>()
+        verify(exactly = 1) { playerDocRef.set(capture(written)) }
+        return written.captured as PlayerFirestoreModel
     }
 
     @Test
-    fun `givenValidPlayerWithNullImage_whenUpdatePlayer_thenDeletesOldImageAndSetsNull`() = runTest {
-        setupUserWithTeam()
+    fun `givenStoredImageUri_whenUpdatePlayer_thenKeepsItAndWritesTheEdits`() {
+        val imageUri = "https://firebasestorage.googleapis.com/v0/b/bucket/o/image.jpg"
 
-        val existingImageUrl = "https://firebasestorage.googleapis.com/v0/b/bucket/o/image.jpg"
+        val written = updateAndCaptureWrite(storedImageUri = imageUri)
 
-        val playersCollection = mockk<CollectionReference>()
-        val playerQuery = mockk<Query>()
-        val playerSnapshot = mockk<QuerySnapshot>()
-        val playerDoc = mockk<DocumentSnapshot>()
-        val playerDocRef = mockk<DocumentReference>()
-
-        val playerModel = PlayerFirestoreModel(
-            id = "player-doc-id",
-            teamId = "team-doc-id",
-            firstName = "Player",
-            lastName = "One",
-            deleted = false,
-            imageUri = existingImageUrl
-        )
-
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.whereEqualTo("teamId", "team-doc-id") } returns playerQuery
-        val playerTask = mockk<Task<QuerySnapshot>>()
-        every { playerQuery.get() } returns playerTask
-        coEvery { playerTask.await() } returns playerSnapshot
-        every { playerSnapshot.documents } returns listOf(playerDoc)
-        every { playerDoc.id } returns "player-doc-id"
-        every { playerDoc.toObject(PlayerFirestoreModel::class.java) } returns playerModel
-
-        coEvery { mockImageStorage.deleteImage(existingImageUrl) } returns true
-
-        every { playersCollection.document("player-doc-id") } returns playerDocRef
-        val setTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns setTask
-        coEvery { setTask.await() } returns mockk()
-
-        val player = mockk<Player>(relaxed = true)
-        every { player.id } returns "player-doc-id"
-        every { player.imageUri } returns null
-
-        dataSource.updatePlayer(player)
+        assertEquals(imageUri, written.imageUri)
+        assertEquals("Edited", written.firstName)
+        assertEquals(9, written.number)
+        assertEquals("team-doc-id", written.teamId)
     }
 
     @Test
-    fun `givenValidPlayerWithNewLocalImage_whenUpdatePlayer_thenUploadsNewImageAndDeletesOld`() = runTest {
-        setupUserWithTeam()
+    fun `givenNoStoredImageUri_whenUpdatePlayer_thenWritesNull`() {
+        val written = updateAndCaptureWrite(storedImageUri = null)
 
-        val existingImageUrl = "https://firebasestorage.googleapis.com/v0/b/bucket/o/old_image.jpg"
-        val newLocalUri = "content://media/new_image.jpg"
-        val uploadedUrl = "https://firebasestorage.googleapis.com/v0/b/bucket/o/new_image.jpg"
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerQuery = mockk<Query>()
-        val playerSnapshot = mockk<QuerySnapshot>()
-        val playerDoc = mockk<DocumentSnapshot>()
-        val playerDocRef = mockk<DocumentReference>()
-
-        val playerModel = PlayerFirestoreModel(
-            id = "player-doc-id",
-            teamId = "team-doc-id",
-            firstName = "Player",
-            lastName = "One",
-            deleted = false,
-            imageUri = existingImageUrl
-        )
-
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.whereEqualTo("teamId", "team-doc-id") } returns playerQuery
-        val playerTask = mockk<Task<QuerySnapshot>>()
-        every { playerQuery.get() } returns playerTask
-        coEvery { playerTask.await() } returns playerSnapshot
-        every { playerSnapshot.documents } returns listOf(playerDoc)
-        every { playerDoc.id } returns "player-doc-id"
-        every { playerDoc.toObject(PlayerFirestoreModel::class.java) } returns playerModel
-
-        coEvery { mockImageStorage.deleteImage(existingImageUrl) } returns true
-        coEvery { mockImageStorage.uploadImage(newLocalUri, any()) } returns uploadedUrl
-
-        every { playersCollection.document("player-doc-id") } returns playerDocRef
-        val setTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns setTask
-        coEvery { setTask.await() } returns mockk()
-
-        val player = mockk<Player>(relaxed = true)
-        every { player.id } returns "player-doc-id"
-        every { player.imageUri } returns newLocalUri
-
-        dataSource.updatePlayer(player)
+        assertNull(written.imageUri)
+        assertEquals("Edited", written.firstName)
     }
 
     @Test
-    fun `givenPlayerNotFound_whenUpdatePlayer_thenUpserts`() = runTest {
-        // Production now calls getPlayerById (document().get()) and if not found, proceeds to upsert.
+    fun `givenStoredPlayerCannotBeRead_whenUpdatePlayer_thenThrowsWithoutWriting`() = runTest {
         setupUserWithTeam()
+        val readTask = mockk<Task<DocumentSnapshot>>()
+        coEvery { readTask.await() } throws IllegalStateException("offline")
+        val playerDocRef = setupStoredPlayer(readTask)
 
-        val playersCollection = mockk<CollectionReference>()
-        val playerDocRef = mockk<DocumentReference>()
-        val playerDoc = mockk<DocumentSnapshot>()
+        val error = runCatching { dataSource.updatePlayer(editedPlayer) }.exceptionOrNull()
 
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.document("99999") } returns playerDocRef
-        val getTask = mockk<Task<DocumentSnapshot>>()
-        every { playerDocRef.get() } returns getTask
-        coEvery { getTask.await() } returns playerDoc
-        every { playerDoc.exists() } returns false
-
-        val setTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns setTask
-        coEvery { setTask.await() } returns mockk()
-
-        val player = mockk<Player>(relaxed = true)
-        every { player.id } returns "99999"
-        every { player.imageUri } returns null
-
-        // Should not throw - player is upserted
-        dataSource.updatePlayer(player)
-    }
-
-    @Test
-    fun `givenValidPlayerWithFirebaseUrl_whenUpdatePlayer_thenUsesExistingUrl`() = runTest {
-        setupUserWithTeam()
-
-        val otherFirebaseUrl = "https://storage.googleapis.com/bucket/other.jpg"
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerQuery = mockk<Query>()
-        val playerSnapshot = mockk<QuerySnapshot>()
-        val playerDoc = mockk<DocumentSnapshot>()
-        val playerDocRef = mockk<DocumentReference>()
-
-        // Current player has no image
-        val playerModel = PlayerFirestoreModel(
-            id = "player-doc-id",
-            teamId = "team-doc-id",
-            firstName = "Player",
-            lastName = "One",
-            deleted = false,
-            imageUri = null
-        )
-
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.whereEqualTo("teamId", "team-doc-id") } returns playerQuery
-        val playerTask = mockk<Task<QuerySnapshot>>()
-        every { playerQuery.get() } returns playerTask
-        coEvery { playerTask.await() } returns playerSnapshot
-        every { playerSnapshot.documents } returns listOf(playerDoc)
-        every { playerDoc.id } returns "player-doc-id"
-        every { playerDoc.toObject(PlayerFirestoreModel::class.java) } returns playerModel
-
-        every { playersCollection.document("player-doc-id") } returns playerDocRef
-        val setTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns setTask
-        coEvery { setTask.await() } returns mockk()
-
-        val player = mockk<Player>(relaxed = true)
-        every { player.id } returns "player-doc-id"
-        // Player has a firebase storage URL that is different from current (else branch)
-        every { player.imageUri } returns otherFirebaseUrl
-
-        dataSource.updatePlayer(player)
+        assertEquals("offline", error?.message)
+        verify(exactly = 0) { playerDocRef.set(any()) }
     }
 
     @Test
@@ -1008,30 +805,6 @@ class PlayerFirestoreDataSourceImplTest {
     }
 
     @Test
-    fun `givenLocalFileUri_whenInsertPlayer_thenUploadsImageAndReturnsStableId`() = runTest {
-        setupUserWithTeam()
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerDocRef = mockk<DocumentReference>()
-        every { playerDocRef.id } returns "player-doc-id"
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.document() } returns playerDocRef
-
-        val voidTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns voidTask
-        coEvery { voidTask.await() } returns mockk()
-
-        val uploadedUrl = "https://firebasestorage.googleapis.com/uploaded.jpg"
-        coEvery { mockImageStorage.uploadImage("file:///storage/image.jpg", any()) } returns uploadedUrl
-
-        val player = mockk<Player>(relaxed = true)
-        every { player.imageUri } returns "file:///storage/image.jpg"
-
-        val result = dataSource.insertPlayer(player)
-        assertTrue(result.isNotEmpty())
-    }
-
-    @Test
     fun `givenExistingCaptain_whenSetPlayerAsCaptain_thenClearsOldCaptainAndSetsNew`() = runTest {
         setupUserWithTeam()
 
@@ -1250,48 +1023,6 @@ class PlayerFirestoreDataSourceImplTest {
     }
 
     @Test
-    fun `givenPlayerWithNullImageAndNoExistingImage_whenUpdatePlayer_thenSucceeds`() = runTest {
-        setupUserWithTeam()
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerQuery = mockk<Query>()
-        val playerSnapshot = mockk<QuerySnapshot>()
-        val playerDoc = mockk<DocumentSnapshot>()
-        val playerDocRef = mockk<DocumentReference>()
-
-        val playerModel = PlayerFirestoreModel(
-            id = "player-doc-id",
-            teamId = "team-doc-id",
-            firstName = "Player",
-            lastName = "One",
-            deleted = false,
-            imageUri = null
-        )
-
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.whereEqualTo("teamId", "team-doc-id") } returns playerQuery
-        val playerTask = mockk<Task<QuerySnapshot>>()
-        every { playerQuery.get() } returns playerTask
-        coEvery { playerTask.await() } returns playerSnapshot
-        every { playerSnapshot.documents } returns listOf(playerDoc)
-        every { playerDoc.id } returns "player-doc-id"
-        every { playerDoc.toObject(PlayerFirestoreModel::class.java) } returns playerModel
-
-        every { playersCollection.document("player-doc-id") } returns playerDocRef
-        val setTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns setTask
-        coEvery { setTask.await() } returns mockk()
-
-        val player = mockk<Player>(relaxed = true)
-        every { player.id } returns "player-doc-id"
-        every { player.imageUri } returns null
-
-        dataSource.updatePlayer(player)
-    }
-
-
-
-    @Test
     fun `givenNullDocumentModel_whenGetPlayerById_thenReturnsNull`() = runTest {
         mockkStatic("kotlinx.coroutines.tasks.TasksKt")
 
@@ -1501,29 +1232,6 @@ class PlayerFirestoreDataSourceImplTest {
     }
 
     @Test
-    fun `givenStorageGooglesDotComUrl_whenIsFirebaseStorageUrl_thenReturnsTrue`() = runTest {
-        setupUserWithTeam()
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerDocRef = mockk<DocumentReference>()
-        every { playerDocRef.id } returns "player-doc-id"
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.document() } returns playerDocRef
-
-        val voidTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns voidTask
-        coEvery { voidTask.await() } returns mockk()
-
-        val googleStorageUrl = "https://storage.googleapis.com/bucket/image.jpg"
-        val player = mockk<Player>(relaxed = true)
-        every { player.imageUri } returns googleStorageUrl
-
-        val result = dataSource.insertPlayer(player)
-
-        assertTrue(result.isNotEmpty())
-    }
-
-    @Test
     fun `givenCaptainPlayerInMultipleDocuments_whenGetCaptainPlayer_thenReturnsCaptainFromFirst`() =
         runTest {
             setupUserWithTeam()
@@ -1590,39 +1298,4 @@ class PlayerFirestoreDataSourceImplTest {
         }
     }
 
-    @Test
-    fun `givenValidPlayerWithNullImageUrl_whenUpdatePlayer_thenSucceeds`() = runTest {
-        setupUserWithTeam()
-
-        val playersCollection = mockk<CollectionReference>()
-        val playerDocRef = mockk<DocumentReference>()
-        val playerDoc = mockk<DocumentSnapshot>()
-
-        every { mockFirestore.collection("players") } returns playersCollection
-        every { playersCollection.document("player-doc-id") } returns playerDocRef
-        val getTask = mockk<Task<DocumentSnapshot>>()
-        every { playerDocRef.get() } returns getTask
-        coEvery { getTask.await() } returns playerDoc
-
-        val playerModel = PlayerFirestoreModel(
-            id = "player-doc-id",
-            teamId = "team-doc-id",
-            firstName = "Player",
-            lastName = "One",
-            deleted = false,
-            imageUri = null
-        )
-        every { playerDoc.exists() } returns true
-        every { playerDoc.toObject(PlayerFirestoreModel::class.java) } returns playerModel
-
-        val setTask = mockk<Task<Void>>()
-        every { playerDocRef.set(any()) } returns setTask
-        coEvery { setTask.await() } returns mockk()
-
-        val player = mockk<Player>(relaxed = true)
-        every { player.id } returns "player-doc-id"
-        every { player.imageUri } returns null
-
-        dataSource.updatePlayer(player)
-    }
 }

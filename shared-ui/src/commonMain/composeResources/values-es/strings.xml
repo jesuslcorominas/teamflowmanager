@@ -102,6 +102,8 @@
     <string name="first_name">Nombre</string>
     <string name="first_name_required">El nombre es obligatorio</string>
     <string name="last_name">Apellido (opcional)</string>
+    <string name="jersey_name">Nombre en la camiseta</string>
+    <string name="jersey_name_required">El nombre en la camiseta es obligatorio</string>
     <string name="number">Dorsal</string>
     <string name="number_required">El dorsal es obligatorio</string>
     <string name="number_out_of_range">El dorsal debe estar entre 1 y 99</string>
@@ -141,6 +143,14 @@
     <string name="team_filter_all">Todos</string>
     <string name="team_filter_with_coach">Con entrenador</string>
     <string name="team_filter_without_coach">Sin entrenador</string>
+    <string name="team_filter_archived">Archivados</string>
+    <string name="archive_team">Archivar equipo</string>
+    <string name="unarchive_team">Desarchivar</string>
+    <string name="archive_team_confirm_message">El entrenador dejará de ver el equipo. No se borra nada y podrás desarchivarlo cuando quieras desde el filtro Archivados.</string>
+    <string name="archive_team_match_in_progress">Este equipo tiene un partido en curso y el entrenador no podrá terminarlo.</string>
+    <string name="archive_team_confirm">Archivar</string>
+    <string name="archive_team_error_message">No se ha podido guardar el cambio. Comprueba tu conexión a internet e inténtalo de nuevo.</string>
+    <string name="no_archived_teams">No hay equipos archivados</string>
     <string name="search_team_placeholder">Busca equipos por nombre</string>
     <string name="error_loading_teams">No se han podido cargar los equipos. Por favor, comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="no_club_membership_teams_error">Necesitas unirte o crear un club primero para ver los equipos.</string>
@@ -380,11 +390,6 @@
     <string name="player_data_step_title">Datos del Jugador</string>
     <string name="player_positions_step_title">Posiciones del Jugador</string>
     <string name="player_positions_step_subtitle">Selecciona las posiciones en las que puede jugar este jugador</string>
-    <string name="player_image">Imagen del jugador</string>
-    <string name="tap_to_add_photo">Toca para añadir foto</string>
-    <string name="select_image_source">Selecciona origen de imagen</string>
-    <string name="camera">Cámara</string>
-    <string name="gallery">Galería</string>
 
     <!-- Settings -->
     <string name="settings_title">Ajustes</string>

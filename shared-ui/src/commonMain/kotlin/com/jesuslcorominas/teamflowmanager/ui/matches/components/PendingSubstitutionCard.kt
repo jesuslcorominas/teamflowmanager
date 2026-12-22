@@ -78,7 +78,7 @@ fun PendingSubstitutionCard(
             Spacer(modifier = Modifier.width(TFMSpacing.spacing03))
 
             PlayerName(
-                name = item.playerIn.firstName,
+                name = item.playerIn.displayName,
                 color = SubstitutionGreen,
                 textAlign = TextAlign.Start,
                 modifier = Modifier.weight(1f),
@@ -87,7 +87,7 @@ fun PendingSubstitutionCard(
             SubstitutionArrows()
 
             PlayerName(
-                name = item.playerOut.firstName,
+                name = item.playerOut.displayName,
                 color = SubstitutionRed,
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f),

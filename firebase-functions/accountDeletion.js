@@ -158,6 +158,15 @@ async function deleteAccountCascade(uid) {
     await releaseTeam(db, teamId, uid, userEmail);
   }
 
+  // An archived team remembers its coach to give it back later. Forget them.
+  const archivedTeams = await db.collection('teams').where('archivedCoachId', '==', uid).get();
+  for (const teamDoc of archivedTeams.docs) {
+    if (!teamsToDelete.includes(teamDoc.id)) {
+      await releaseTeam(db, teamDoc.id, uid, userEmail);
+      await teamDoc.ref.update({ archivedCoachId: null });
+    }
+  }
+
   let deletedPlayers = 0;
   let deletedMatches = 0;
   for (const teamId of teamsToDelete) {

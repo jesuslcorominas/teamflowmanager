@@ -103,7 +103,10 @@ service cloud.firestore {
     match /teams/{teamId} {
       allow read: if isAuthenticated();
 
-      allow create: if isAuthenticated() && (
+      // A team is always created active: archiving it is an update, and only for a president.
+      allow create: if isAuthenticated() &&
+        request.resource.data.get('archived', false) == false &&
+        request.resource.data.get('archivedCoachId', null) == null && (
         request.resource.data.assignedCoachId == request.auth.uid || (
           'clubId' in request.resource.data &&
           request.resource.data.clubId != null &&
@@ -111,16 +114,42 @@ service cloud.firestore {
         )
       );
 
-      allow update: if isAuthenticated() && (
-        resource.data.assignedCoachId == request.auth.uid || (
-          getTeamClubId(teamId) != null &&
-          isPresidenteOfClub(getTeamClubId(teamId)) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedCoachId', 'pendingCoachEmail'])
+      // Teams created before archiving existed have none of these fields, and older app versions
+      // rewrite the whole document without them: an absent field equals its default value.
+      function archiveFieldsUnchanged() {
+        return request.resource.data.get('archived', false) == resource.data.get('archived', false) &&
+          request.resource.data.get('archivedCoachId', null) == resource.data.get('archivedCoachId', null);
+      }
+
+      // A coach may link a team without club to one, but never move it to another: they could be
+      // president there and archive it.
+      function clubUnchangedOrFirstSet() {
+        return resource.data.get('clubId', null) in [null, ''] ||
+          request.resource.data.get('clubId', null) == resource.data.clubId;
+      }
+
+      function archivedTeamHasNoCoach() {
+        return request.resource.data.get('archived', false) == false ||
+          request.resource.data.get('assignedCoachId', null) == null;
+      }
+
+      // Only a president archives a team. Someone who is both president and coach gets there
+      // through the second branch.
+      allow update: if isAuthenticated() && archivedTeamHasNoCoach() && (
+        (
+          resource.data.assignedCoachId == request.auth.uid &&
+          archiveFieldsUnchanged() &&
+          clubUnchangedOrFirstSet()
+        ) || (
+          resource.data.get('clubId', null) != null &&
+          isPresidenteOfClub(resource.data.clubId) &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['assignedCoachId', 'pendingCoachEmail', 'archived', 'archivedCoachId'])
         )
       );
 
-      allow delete: if isAuthenticated() &&
-        resource.data.assignedCoachId == request.auth.uid;
+      // Teams are archived, never deleted. The account deletion cascade uses the Admin SDK.
+      allow delete: if false;
     }
 
     // =======================================================================

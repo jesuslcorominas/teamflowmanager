@@ -10,10 +10,13 @@ data class PlayerFirestoreModel(
     @Transient val id: String = "",
     val firstName: String = "",
     val lastName: String = "",
+    val jerseyName: String = "",
     val number: Int = 0,
     val positions: String = "",
     val teamId: String = "",
     val captain: Boolean = false,
+    // Legacy: the app no longer handles player photos. Only kept so that saving a player does not
+    // drop the reference account deletion uses to remove the file from Storage (#544).
     val imageUri: String? = null,
     val deleted: Boolean = false,
 )
@@ -23,6 +26,7 @@ fun PlayerFirestoreModel.toDomain(): Player =
         id = id,
         firstName = firstName,
         lastName = lastName,
+        jerseyName = jerseyName,
         number = number,
         positions =
             positions
@@ -31,7 +35,6 @@ fun PlayerFirestoreModel.toDomain(): Player =
                 .mapNotNull { Position.fromId(it.trim()) },
         teamId = teamId,
         isCaptain = captain,
-        imageUri = imageUri,
         deleted = deleted,
     )
 
@@ -40,10 +43,10 @@ fun Player.toFirestoreModel(): PlayerFirestoreModel =
         id = id,
         firstName = firstName,
         lastName = lastName,
+        jerseyName = jerseyName,
         number = number,
         positions = positions.joinToString(",") { it.id },
         teamId = teamId,
         captain = isCaptain,
-        imageUri = imageUri,
         deleted = deleted,
     )

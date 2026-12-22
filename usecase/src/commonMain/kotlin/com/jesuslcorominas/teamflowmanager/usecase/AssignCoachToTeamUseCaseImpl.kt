@@ -37,6 +37,10 @@ internal class AssignCoachToTeamUseCaseImpl(
             teamRepository.getTeamById(teamId)
                 ?: throw IllegalArgumentException("Team not found: $teamId")
 
+        require(!team.archived) {
+            "Team is archived"
+        }
+
         // Verify team belongs to a club
         require(team.clubId != null) {
             "Team must belong to a club to assign a coach"

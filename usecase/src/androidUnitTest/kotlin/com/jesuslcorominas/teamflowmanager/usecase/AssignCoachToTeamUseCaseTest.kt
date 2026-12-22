@@ -168,4 +168,15 @@ class AssignCoachToTeamUseCaseTest {
 
         coVerify(exactly = 0) { clubMemberRepository.addClubMemberRole(any(), any(), any()) }
     }
+
+    @Test
+    fun `assigning a coach to an archived team fails without writing`() = runTest {
+        coEvery { getCurrentUser() } returns flowOf(president)
+        coEvery { teamRepository.getTeamById("team_fs_1") } returns team.copy(archived = true)
+
+        val result = runCatching { useCase("team_fs_1", "coach1") }
+
+        assertEquals("Team is archived", result.exceptionOrNull()?.message)
+        coVerify(exactly = 0) { teamRepository.updateTeamCoachId(any(), any()) }
+    }
 }

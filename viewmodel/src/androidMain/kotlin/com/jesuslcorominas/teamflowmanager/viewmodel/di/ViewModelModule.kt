@@ -117,7 +117,6 @@ val viewModelModule =
                 validatePlayerNumberUseCase = get(),
                 analyticsTracker = get(),
                 crashReporter = get(),
-                featureFlags = get(),
             )
         }
         viewModel { params ->
@@ -147,6 +146,8 @@ val viewModelModule =
                 getMatchesByTeam = get(),
                 createPendingCoachAssignment = get(),
                 deletePendingCoachAssignment = get(),
+                archiveTeamUseCase = get(),
+                unarchiveTeamUseCase = get(),
             )
         }
         viewModel {

@@ -138,4 +138,15 @@ class SelfAssignAsCoachUseCaseTest {
         coVerify { teamRepository.updateTeamCoachId("team_fs_1", "user1") }
         coVerify(exactly = 0) { clubMemberRepository.addClubMemberRole(any(), any(), any()) }
     }
+
+    @Test
+    fun `self-assigning to an archived team fails without writing`() = runTest {
+        coEvery { getCurrentUser() } returns flowOf(president)
+        coEvery { teamRepository.getTeamById("team_fs_1") } returns team.copy(archived = true)
+
+        val result = runCatching { useCase("team_fs_1") }
+
+        assertEquals("Team is archived", result.exceptionOrNull()?.message)
+        coVerify(exactly = 0) { teamRepository.updateTeamCoachId(any(), any()) }
+    }
 }

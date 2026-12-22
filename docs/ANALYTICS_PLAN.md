@@ -41,7 +41,6 @@ Implementar analítica en la aplicación para:
 | `player_created` | `team_id`, `player_position` | Usuario añade jugador |
 | `player_updated` | `player_id`, `team_id` | Usuario edita jugador |
 | `player_deleted` | `player_id`, `team_id` | Usuario elimina jugador |
-| `player_photo_added` | `player_id` | Usuario añade foto a jugador |
 
 ### 3. Gestión de Partidos
 | Evento | Parámetros | Descripción |

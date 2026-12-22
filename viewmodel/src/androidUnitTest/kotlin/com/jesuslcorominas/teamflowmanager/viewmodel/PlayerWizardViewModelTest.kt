@@ -2,7 +2,6 @@ package com.jesuslcorominas.teamflowmanager.viewmodel
 
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
-import com.jesuslcorominas.teamflowmanager.domain.config.FeatureFlags
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
 import com.jesuslcorominas.teamflowmanager.domain.model.InvalidPlayerNumberException
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
@@ -54,7 +53,6 @@ class PlayerWizardViewModelTest {
     private lateinit var validatePlayerNumberUseCase: ValidatePlayerNumberUseCase
     private lateinit var analyticsTracker: AnalyticsTracker
     private lateinit var crashReporter: CrashReporter
-    private lateinit var featureFlags: FeatureFlags
 
     @Before
     fun setup() {
@@ -71,7 +69,6 @@ class PlayerWizardViewModelTest {
         coEvery { validatePlayerNumberUseCase(any(), any()) } returns null
         analyticsTracker = mockk(relaxed = true)
         crashReporter = mockk(relaxed = true)
-        featureFlags = mockk(relaxed = true)
     }
 
     @After
@@ -92,7 +89,6 @@ class PlayerWizardViewModelTest {
         validatePlayerNumberUseCase = validatePlayerNumberUseCase,
         analyticsTracker = analyticsTracker,
         crashReporter = crashReporter,
-        featureFlags = featureFlags,
     )
 
     private fun createViewModelForEdit(playerId: String) = PlayerWizardViewModel(
@@ -108,7 +104,6 @@ class PlayerWizardViewModelTest {
         validatePlayerNumberUseCase = validatePlayerNumberUseCase,
         analyticsTracker = analyticsTracker,
         crashReporter = crashReporter,
-        featureFlags = featureFlags,
     )
 
     private fun makePlayer(
@@ -117,6 +112,7 @@ class PlayerWizardViewModelTest {
         lastName: String = "Doe",
         number: Int = 10,
         isCaptain: Boolean = false,
+        jerseyName: String = "",
     ) = Player(
         id = id,
         firstName = firstName,
@@ -125,6 +121,7 @@ class PlayerWizardViewModelTest {
         positions = listOf(Position.Forward),
         teamId = "1",
         isCaptain = isCaptain,
+        jerseyName = jerseyName,
     )
 
     // --- Initialization tests ---
@@ -179,14 +176,14 @@ class PlayerWizardViewModelTest {
     fun `setPlayerData should update player data fields`() {
         // When
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("Alice", "Smith", "7", true, "uri://photo")
+        viewModel.setPlayerData("Alice", "Smith", "Ali", "7", true)
 
         // Then
         assertEquals("Alice", viewModel.getFirstName())
         assertEquals("Smith", viewModel.getLastName())
+        assertEquals("Ali", viewModel.getJerseyName())
         assertEquals("7", viewModel.getNumber())
         assertTrue(viewModel.getIsCaptain())
-        assertEquals("uri://photo", viewModel.getImageUri())
     }
 
     @Test
@@ -198,6 +195,71 @@ class PlayerWizardViewModelTest {
 
         // Then
         assertEquals(positions, viewModel.getSelectedPositions())
+    }
+
+    // --- Shirt name ---
+
+    @Test
+    fun `the shirt name starts empty for a new player`() {
+        assertEquals("", createViewModelForCreate().getJerseyName())
+    }
+
+    @Test
+    fun `the stored shirt name is loaded when editing`() = runTest(testDispatcher) {
+        coEvery { getPlayerByIdUseCase.invoke("5") } returns makePlayer(id = "5", jerseyName = "Jonny")
+
+        val viewModel = createViewModelForEdit("5")
+        advanceUntilIdle()
+
+        assertEquals("Jonny", viewModel.getJerseyName())
+        assertFalse(viewModel.hasUnsavedChanges())
+    }
+
+    @Test
+    fun `a player without shirt name gets the first name and that is not a change`() = runTest(testDispatcher) {
+        coEvery { getPlayerByIdUseCase.invoke("5") } returns makePlayer(id = "5")
+
+        val viewModel = createViewModelForEdit("5")
+        advanceUntilIdle()
+
+        assertEquals("John", viewModel.getJerseyName())
+        assertFalse(viewModel.hasUnsavedChanges())
+    }
+
+    @Test
+    fun `changing only the shirt name is an unsaved change`() = runTest(testDispatcher) {
+        coEvery { getPlayerByIdUseCase.invoke("5") } returns makePlayer(id = "5")
+        val viewModel = createViewModelForEdit("5")
+        advanceUntilIdle()
+
+        viewModel.setPlayerData("John", "Doe", "Jonny", "10", false)
+
+        assertTrue(viewModel.hasUnsavedChanges())
+    }
+
+    @Test
+    fun `saving a player without shirt name untouched stores the suggested one`() = runTest(testDispatcher) {
+        coEvery { getPlayerByIdUseCase.invoke("5") } returns makePlayer(id = "5")
+        coEvery { getCaptainPlayerUseCase.invoke() } returns null
+        val viewModel = createViewModelForEdit("5")
+        advanceUntilIdle()
+
+        viewModel.savePlayer { }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { updatePlayerUseCase.invoke(match { it.jerseyName == "John" }) }
+    }
+
+    @Test
+    fun `the shirt name of a new player is saved`() = runTest(testDispatcher) {
+        coEvery { getCaptainPlayerUseCase.invoke() } returns null
+        val viewModel = createViewModelForCreate()
+
+        viewModel.setPlayerData("John", "Doe", "Jonny", "10", false)
+        viewModel.savePlayer { }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { addPlayerUseCase.invoke(match { it.jerseyName == "Jonny" }) }
     }
 
     // --- Change detection ---
@@ -217,7 +279,7 @@ class PlayerWizardViewModelTest {
         val viewModel = createViewModelForCreate()
 
         // When
-        viewModel.setPlayerData("Alice", "", "", false, null)
+        viewModel.setPlayerData("Alice", "", "Alice", "", false)
 
         // Then
         assertTrue(viewModel.hasUnsavedChanges())
@@ -243,7 +305,7 @@ class PlayerWizardViewModelTest {
     fun `requestBack with unsaved changes should show exit dialog`() {
         // Given
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("Alice", "", "", false, null)
+        viewModel.setPlayerData("Alice", "", "Alice", "", false)
         var navigatedBack = false
 
         // When
@@ -304,7 +366,7 @@ class PlayerWizardViewModelTest {
     fun `dismissExitDialog should hide the dialog`() {
         // Given
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("Alice", "", "", false, null)
+        viewModel.setPlayerData("Alice", "", "Alice", "", false)
         viewModel.requestBack { }
 
         // When
@@ -318,7 +380,7 @@ class PlayerWizardViewModelTest {
     fun `discardChanges should hide dialog and navigate back`() {
         // Given
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("Alice", "", "", false, null)
+        viewModel.setPlayerData("Alice", "", "Alice", "", false)
         viewModel.requestBack { }
         var navigatedBack = false
 
@@ -336,7 +398,7 @@ class PlayerWizardViewModelTest {
     fun `goToNextStep should advance from PLAYER_DATA to POSITIONS`() = runTest(testDispatcher) {
         // Given
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("John", "Doe", "10", false, null)
+        viewModel.setPlayerData("John", "Doe", "John", "10", false)
         assertEquals(PlayerWizardStep.PLAYER_DATA, viewModel.currentStep.value)
 
         // When
@@ -354,7 +416,7 @@ class PlayerWizardViewModelTest {
         // Given
         coEvery { validatePlayerNumberUseCase("", 7) } returns PlayerNumberError.ALREADY_TAKEN
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("John", "Doe", "7", false, null)
+        viewModel.setPlayerData("John", "Doe", "John", "7", false)
 
         // When
         viewModel.goToNextStep()
@@ -370,7 +432,7 @@ class PlayerWizardViewModelTest {
         // Given
         coEvery { validatePlayerNumberUseCase("", 0) } returns PlayerNumberError.OUT_OF_RANGE
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("John", "Doe", "00", false, null)
+        viewModel.setPlayerData("John", "Doe", "John", "00", false)
 
         // When
         viewModel.goToNextStep()
@@ -402,7 +464,7 @@ class PlayerWizardViewModelTest {
         // Given
         coEvery { validatePlayerNumberUseCase("", 7) } returns PlayerNumberError.ALREADY_TAKEN
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("John", "Doe", "7", false, null)
+        viewModel.setPlayerData("John", "Doe", "John", "7", false)
         viewModel.goToNextStep()
         advanceUntilIdle()
 
@@ -419,7 +481,7 @@ class PlayerWizardViewModelTest {
         val pending = CompletableDeferred<PlayerNumberError?>()
         coEvery { validatePlayerNumberUseCase("", 10) } coAnswers { pending.await() }
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("John", "Doe", "10", false, null)
+        viewModel.setPlayerData("John", "Doe", "John", "10", false)
 
         // When
         viewModel.goToNextStep()
@@ -446,7 +508,7 @@ class PlayerWizardViewModelTest {
         val pending = CompletableDeferred<PlayerNumberError?>()
         coEvery { validatePlayerNumberUseCase("", 7) } coAnswers { pending.await() }
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("John", "Doe", "7", false, null)
+        viewModel.setPlayerData("John", "Doe", "John", "7", false)
         viewModel.goToNextStep()
         advanceUntilIdle()
 
@@ -465,7 +527,7 @@ class PlayerWizardViewModelTest {
     fun `goToPreviousStep should go back from POSITIONS to PLAYER_DATA`() = runTest(testDispatcher) {
         // Given
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("John", "Doe", "10", false, null)
+        viewModel.setPlayerData("John", "Doe", "John", "10", false)
         viewModel.goToNextStep()
         advanceUntilIdle()
         assertEquals(PlayerWizardStep.POSITIONS, viewModel.currentStep.value)
@@ -497,7 +559,7 @@ class PlayerWizardViewModelTest {
         // Given
         coEvery { getCaptainPlayerUseCase.invoke() } returns null
         val viewModel = createViewModelForCreate()
-        viewModel.setPlayerData("John", "Doe", "10", false, null)
+        viewModel.setPlayerData("John", "Doe", "John", "10", false)
         viewModel.setPositions(listOf(Position.Forward))
         var saved = false
 
@@ -518,7 +580,7 @@ class PlayerWizardViewModelTest {
             coEvery { addPlayerUseCase.invoke(any()) } throws
                 InvalidPlayerNumberException(PlayerNumberError.ALREADY_TAKEN)
             val viewModel = createViewModelForCreate()
-            viewModel.setPlayerData("John", "Doe", "7", false, null)
+            viewModel.setPlayerData("John", "Doe", "John", "7", false)
             viewModel.goToNextStep()
             advanceUntilIdle()
             var saved = false
@@ -540,7 +602,7 @@ class PlayerWizardViewModelTest {
             coEvery { getCaptainPlayerUseCase.invoke() } returns null
             coEvery { addPlayerUseCase.invoke(any()) } throws IllegalStateException("offline")
             val viewModel = createViewModelForCreate()
-            viewModel.setPlayerData("John", "Doe", "10", false, null)
+            viewModel.setPlayerData("John", "Doe", "John", "10", false)
             var saved = false
 
             // When
@@ -568,7 +630,7 @@ class PlayerWizardViewModelTest {
             coEvery { addPlayerUseCase.invoke(any()) } throws
                 InvalidPlayerNumberException(PlayerNumberError.ALREADY_TAKEN)
             val viewModel = createViewModelForCreate()
-            viewModel.setPlayerData("Alice", "Smith", "7", true, null)
+            viewModel.setPlayerData("Alice", "Smith", "Alice", "7", true)
             viewModel.savePlayer { }
             advanceUntilIdle()
             var saved = false
@@ -593,7 +655,7 @@ class PlayerWizardViewModelTest {
             coEvery { getCaptainPlayerUseCase.invoke() } returns existingCaptain
             coEvery { getScheduledMatchesUseCase.invoke() } returns listOf(mockk<Match>())
             val viewModel = createViewModelForCreate()
-            viewModel.setPlayerData("Alice", "Smith", "7", true, null)
+            viewModel.setPlayerData("Alice", "Smith", "Alice", "7", true)
             viewModel.savePlayer { }
             advanceUntilIdle()
             var saved = false
@@ -634,7 +696,7 @@ class PlayerWizardViewModelTest {
             coEvery { getCaptainPlayerUseCase.invoke() } returns existingCaptain
             coEvery { getScheduledMatchesUseCase.invoke() } returns emptyList()
             val viewModel = createViewModelForCreate()
-            viewModel.setPlayerData("Alice", "Smith", "7", true, null)
+            viewModel.setPlayerData("Alice", "Smith", "Alice", "7", true)
             viewModel.setPositions(listOf(Position.Forward))
 
             // When
@@ -655,7 +717,7 @@ class PlayerWizardViewModelTest {
             coEvery { getCaptainPlayerUseCase.invoke() } returns existingCaptain
             coEvery { getScheduledMatchesUseCase.invoke() } returns listOf(scheduledMatch)
             val viewModel = createViewModelForCreate()
-            viewModel.setPlayerData("Alice", "Smith", "7", true, null)
+            viewModel.setPlayerData("Alice", "Smith", "Alice", "7", true)
             viewModel.setPositions(listOf(Position.Forward))
 
             // When
@@ -678,7 +740,7 @@ class PlayerWizardViewModelTest {
             coEvery { getScheduledMatchesUseCase.invoke() } returns emptyList()
             val viewModel = createViewModelForEdit("5")
             advanceUntilIdle()
-            viewModel.setPlayerData("John", "Doe", "10", false, null)
+            viewModel.setPlayerData("John", "Doe", "John", "10", false)
 
             // When
             viewModel.savePlayer { }
@@ -697,7 +759,7 @@ class PlayerWizardViewModelTest {
             coEvery { getCaptainPlayerUseCase.invoke() } returns existingCaptain
             coEvery { getScheduledMatchesUseCase.invoke() } returns emptyList()
             val viewModel = createViewModelForCreate()
-            viewModel.setPlayerData("Alice", "Smith", "7", true, null)
+            viewModel.setPlayerData("Alice", "Smith", "Alice", "7", true)
             viewModel.setPositions(listOf(Position.Forward))
             viewModel.savePlayer { }
             advanceUntilIdle()
@@ -720,7 +782,7 @@ class PlayerWizardViewModelTest {
             coEvery { getCaptainPlayerUseCase.invoke() } returns existingCaptain
             coEvery { getScheduledMatchesUseCase.invoke() } returns emptyList()
             val viewModel = createViewModelForCreate()
-            viewModel.setPlayerData("Alice", "Smith", "7", true, null)
+            viewModel.setPlayerData("Alice", "Smith", "Alice", "7", true)
             viewModel.setPositions(listOf(Position.Forward))
             viewModel.savePlayer { }
             advanceUntilIdle()
@@ -738,7 +800,7 @@ class PlayerWizardViewModelTest {
             // Given
             coEvery { getCaptainPlayerUseCase.invoke() } returns null
             val viewModel = createViewModelForCreate()
-            viewModel.setPlayerData("Alice", "Smith", "7", true, null)
+            viewModel.setPlayerData("Alice", "Smith", "Alice", "7", true)
             viewModel.setPositions(listOf(Position.Forward))
 
             // When
@@ -778,18 +840,4 @@ class PlayerWizardViewModelTest {
             assertTrue(saved)
             coVerify { removePlayerAsCaptainUseCase.invoke(any()) }
         }
-
-    @Test
-    fun `givenImageUploadFlagDisabled_whenIsImageUploadEnabled_thenReturnsFalse`() {
-        every { featureFlags.isPlayerImageUploadEnabled } returns false
-
-        assertFalse(createViewModelForCreate().isImageUploadEnabled)
-    }
-
-    @Test
-    fun `givenImageUploadFlagEnabled_whenIsImageUploadEnabled_thenReturnsTrue`() {
-        every { featureFlags.isPlayerImageUploadEnabled } returns true
-
-        assertTrue(createViewModelForCreate().isImageUploadEnabled)
-    }
 }

@@ -6,7 +6,6 @@ import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsEvent
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
-import com.jesuslcorominas.teamflowmanager.domain.config.FeatureFlags
 import com.jesuslcorominas.teamflowmanager.domain.model.InvalidPlayerNumberException
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerNumberError
@@ -40,12 +39,7 @@ class PlayerWizardViewModel(
     private val validatePlayerNumberUseCase: ValidatePlayerNumberUseCase,
     private val analyticsTracker: AnalyticsTracker,
     private val crashReporter: CrashReporter,
-    private val featureFlags: FeatureFlags,
 ) : ViewModel() {
-    /** Whether the photo picker is offered in the wizard. Remotely switchable. */
-    val isImageUploadEnabled: Boolean
-        get() = featureFlags.isPlayerImageUploadEnabled
-
     private val _uiState = MutableStateFlow<PlayerWizardUiState>(PlayerWizardUiState.Loading)
     val uiState: StateFlow<PlayerWizardUiState> = _uiState.asStateFlow()
 
@@ -75,17 +69,17 @@ class PlayerWizardViewModel(
     // Player data being built/edited
     private var firstName: String = ""
     private var lastName: String = ""
+    private var jerseyName: String = ""
     private var number: String = ""
     private var isCaptain: Boolean = false
-    private var imageUri: String? = null
     private var selectedPositions: List<Position> = emptyList()
 
     // Original data for change detection
     private var originalFirstName: String = ""
     private var originalLastName: String = ""
+    private var originalJerseyName: String = ""
     private var originalNumber: String = ""
     private var originalIsCaptain: Boolean = false
-    private var originalImageUri: String? = null
     private var originalPositions: List<Position> = emptyList()
 
     init {
@@ -102,17 +96,19 @@ class PlayerWizardViewModel(
             if (player != null) {
                 firstName = player.firstName
                 lastName = player.lastName
+                // Players saved before the field existed have no shirt name: suggest the first name.
+                jerseyName = player.jerseyName.ifBlank { player.firstName }
                 number = player.number.toString()
                 isCaptain = player.isCaptain
-                imageUri = player.imageUri
                 selectedPositions = player.positions
 
                 // Store original values
                 originalFirstName = player.firstName
                 originalLastName = player.lastName
+                // The suggestion is not an edit, so it is the original value too.
+                originalJerseyName = jerseyName
                 originalNumber = player.number.toString()
                 originalIsCaptain = player.isCaptain
-                originalImageUri = player.imageUri
                 originalPositions = player.positions
 
                 _uiState.value = PlayerWizardUiState.Ready
@@ -125,17 +121,17 @@ class PlayerWizardViewModel(
     private fun initializeForCreate() {
         firstName = ""
         lastName = ""
+        jerseyName = ""
         number = ""
         isCaptain = false
-        imageUri = null
         selectedPositions = emptyList()
 
         // Store original values (empty for create)
         originalFirstName = ""
         originalLastName = ""
+        originalJerseyName = ""
         originalNumber = ""
         originalIsCaptain = false
-        originalImageUri = null
         originalPositions = emptyList()
 
         _uiState.value = PlayerWizardUiState.Ready
@@ -144,15 +140,15 @@ class PlayerWizardViewModel(
     fun setPlayerData(
         firstName: String,
         lastName: String,
+        jerseyName: String,
         number: String,
         isCaptain: Boolean,
-        imageUri: String?,
     ) {
         this.firstName = firstName
         this.lastName = lastName
+        this.jerseyName = jerseyName
         this.number = number
         this.isCaptain = isCaptain
-        this.imageUri = imageUri
     }
 
     fun setPositions(positions: List<Position>) {
@@ -163,11 +159,11 @@ class PlayerWizardViewModel(
 
     fun getLastName() = lastName
 
+    fun getJerseyName() = jerseyName
+
     fun getNumber() = number
 
     fun getIsCaptain() = isCaptain
-
-    fun getImageUri() = imageUri
 
     fun getSelectedPositions() = selectedPositions
 
@@ -176,9 +172,9 @@ class PlayerWizardViewModel(
     fun hasUnsavedChanges(): Boolean {
         return firstName != originalFirstName ||
             lastName != originalLastName ||
+            jerseyName != originalJerseyName ||
             number != originalNumber ||
             isCaptain != originalIsCaptain ||
-            imageUri != originalImageUri ||
             selectedPositions != originalPositions
     }
 
@@ -273,7 +269,7 @@ class PlayerWizardViewModel(
                     positions = selectedPositions,
                     teamId = "", // resolved server-side on insert
                     isCaptain = isCaptain,
-                    imageUri = imageUri,
+                    jerseyName = jerseyName,
                 )
 
             val currentCaptain = getCaptainPlayerUseCase.invoke()

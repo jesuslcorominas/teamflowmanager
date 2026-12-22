@@ -1,0 +1,22 @@
+<!--
+  The app icon's red arrow, on its own so the splash can trace it after the green one.
+
+  Paths copied verbatim from ic_launcher.xml. The four ic_logo_* layers share the same frame, a
+  square centred on the circle's centre (297.64, 298.92), so they line up when stacked and each one
+  turns on the logo's axis. It leaves a margin of 10 around the circle: flush with the frame, the
+  circle's edge would be cut flat.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="150dp"
+    android:height="150dp"
+    android:viewportWidth="570.06"
+    android:viewportHeight="570.06">
+    <group
+        android:translateX="-12.61"
+        android:translateY="-13.89">
+        <path
+            android:fillColor="#960615"
+            android:fillType="evenOdd"
+            android:pathData="M68.58,417.74c4.8,-23.73 9.42,-46.57 14.15,-69.95c19.54,13.19 38.46,25.98 57.38,38.76c-0.1,0.37 -0.19,0.75 -0.29,1.12c-1.73,0.81 -3.44,1.66 -5.19,2.42c-4.34,1.9 -8.65,3.86 -13.06,5.59c-2.48,0.97 -2.68,2.08 -1.46,4.37c6.68,12.5 14.72,24.06 24,34.73c31.65,36.4 71.34,58.9 118.71,67.44c38.9,7.01 76.75,2.71 113.07,-13.07c20.96,-9.1 39.55,-21.95 56.33,-37.43c0.45,-0.41 0.93,-0.79 1.85,-0.86c-1.18,1.51 -2.37,3 -3.52,4.52c-1.18,1.55 -2.26,3.19 -3.49,4.71c-18.11,22.39 -40.72,38.89 -66.91,50.5c-26.59,11.78 -54.55,17.06 -83.61,16.16c-48.52,-1.51 -91.6,-17.77 -129.09,-48.54c-22.48,-18.45 -40.62,-40.52 -53.69,-66.6c-1.32,-2.63 -2.65,-3.35 -5.52,-2.05C82.08,412.36 75.75,414.78 68.58,417.74z" />
+    </group>
+</vector>

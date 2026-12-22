@@ -12,39 +12,39 @@ class PlayerDataChangesTest {
     private fun newPlayer(
         firstName: String = "",
         lastName: String = "",
+        jerseyName: String = "",
         number: String = "",
         isCaptain: Boolean = false,
-        imageUri: String? = null,
     ) = hasPendingPlayerDataChanges(
         firstName = firstName,
         lastName = lastName,
+        jerseyName = jerseyName,
         number = number,
         isCaptain = isCaptain,
         initialFirstName = "",
         initialLastName = "",
+        initialJerseyName = "",
         initialNumber = "",
         initialIsCaptain = false,
-        imageUri = imageUri,
-        initialImageUri = null,
     )
 
     private fun existingPlayer(
         firstName: String = "John",
         lastName: String = "Doe",
+        jerseyName: String = "Jonny",
         number: String = "10",
         isCaptain: Boolean = false,
-        imageUri: String? = "gs://bucket/john.jpg",
     ) = hasPendingPlayerDataChanges(
         firstName = firstName,
         lastName = lastName,
+        jerseyName = jerseyName,
         number = number,
         isCaptain = isCaptain,
         initialFirstName = "John",
         initialLastName = "Doe",
+        initialJerseyName = "Jonny",
         initialNumber = "10",
         initialIsCaptain = false,
-        imageUri = imageUri,
-        initialImageUri = "gs://bucket/john.jpg",
     )
 
     @Test
@@ -56,9 +56,9 @@ class PlayerDataChangesTest {
     fun `new player with any field filled is a change`() {
         assertTrue(newPlayer(firstName = "Alice"))
         assertTrue(newPlayer(lastName = "Smith"))
+        assertTrue(newPlayer(jerseyName = "Ali"))
         assertTrue(newPlayer(number = "7"))
         assertTrue(newPlayer(isCaptain = true))
-        assertTrue(newPlayer(imageUri = "content://photo"))
     }
 
     @Test
@@ -70,24 +70,8 @@ class PlayerDataChangesTest {
     fun `existing player with any field edited is a change`() {
         assertTrue(existingPlayer(firstName = "Johnny"))
         assertTrue(existingPlayer(lastName = "Roe"))
+        assertTrue(existingPlayer(jerseyName = "JD"))
         assertTrue(existingPlayer(number = "11"))
         assertTrue(existingPlayer(isCaptain = true))
-        assertTrue(existingPlayer(imageUri = null))
-    }
-
-    @Test
-    fun `without image arguments only the text fields and captain count`() {
-        val untouched =
-            hasPendingPlayerDataChanges(
-                firstName = "John",
-                lastName = "Doe",
-                number = "10",
-                isCaptain = true,
-                initialFirstName = "John",
-                initialLastName = "Doe",
-                initialNumber = "10",
-                initialIsCaptain = true,
-            )
-        assertFalse(untouched)
     }
 }

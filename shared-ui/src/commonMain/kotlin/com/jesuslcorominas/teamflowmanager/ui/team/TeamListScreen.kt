@@ -2,6 +2,7 @@ package com.jesuslcorominas.teamflowmanager.ui.team
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,13 +61,21 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import teamflowmanager.shared_ui.generated.resources.Res
+import teamflowmanager.shared_ui.generated.resources.archive_team
+import teamflowmanager.shared_ui.generated.resources.archive_team_confirm
+import teamflowmanager.shared_ui.generated.resources.archive_team_confirm_message
+import teamflowmanager.shared_ui.generated.resources.archive_team_error_message
+import teamflowmanager.shared_ui.generated.resources.archive_team_match_in_progress
 import teamflowmanager.shared_ui.generated.resources.assign_coach_button
+import teamflowmanager.shared_ui.generated.resources.cancel
+import teamflowmanager.shared_ui.generated.resources.close
 import teamflowmanager.shared_ui.generated.resources.coach_email
 import teamflowmanager.shared_ui.generated.resources.coach_name
 import teamflowmanager.shared_ui.generated.resources.delegate_name
 import teamflowmanager.shared_ui.generated.resources.error_loading_teams
 import teamflowmanager.shared_ui.generated.resources.match_live_badge
 import teamflowmanager.shared_ui.generated.resources.next_match_label
+import teamflowmanager.shared_ui.generated.resources.no_archived_teams
 import teamflowmanager.shared_ui.generated.resources.no_club_membership_teams_error
 import teamflowmanager.shared_ui.generated.resources.no_teams_message
 import teamflowmanager.shared_ui.generated.resources.pending_coach_assignment
@@ -73,9 +85,12 @@ import teamflowmanager.shared_ui.generated.resources.remove_coach_cancel
 import teamflowmanager.shared_ui.generated.resources.remove_coach_confirm
 import teamflowmanager.shared_ui.generated.resources.remove_coach_confirm_message
 import teamflowmanager.shared_ui.generated.resources.remove_coach_confirm_title
+import teamflowmanager.shared_ui.generated.resources.save_error_title
 import teamflowmanager.shared_ui.generated.resources.team_filter_all
+import teamflowmanager.shared_ui.generated.resources.team_filter_archived
 import teamflowmanager.shared_ui.generated.resources.team_filter_with_coach
 import teamflowmanager.shared_ui.generated.resources.team_filter_without_coach
+import teamflowmanager.shared_ui.generated.resources.unarchive_team
 
 private val LOADING_OVERLAY_ALPHA = 0.7f
 private val LOADING_INDICATOR_SIZE = 48.dp
@@ -100,9 +115,12 @@ fun TeamListScreen(
     val assignCoachError by viewModel.assignCoachError.collectAsState()
     val matchStatusByTeam by viewModel.matchStatusByTeam.collectAsState()
     val assignedCoachIds by viewModel.assignedCoachIds.collectAsState()
+    val archivingTeamIds by viewModel.archivingTeamIds.collectAsState()
+    val archiveFailed by viewModel.archiveFailed.collectAsState()
     val searchState = LocalSearchState.current
 
     var removeCoachDialogTeam by remember { mutableStateOf<Team?>(null) }
+    var archiveDialogTeam by remember { mutableStateOf<Team?>(null) }
 
     LaunchedEffect(searchState.query) {
         viewModel.onSearchQueryChanged(searchState.query)
@@ -118,7 +136,10 @@ fun TeamListScreen(
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (isPresident) {
                         Row(
-                            modifier = Modifier.padding(horizontal = TFMSpacing.spacing04, vertical = 4.dp),
+                            modifier =
+                                Modifier
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = TFMSpacing.spacing04, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             FilterChip(
@@ -136,11 +157,19 @@ fun TeamListScreen(
                                 onClick = { viewModel.onCoachFilterChanged(TeamListViewModel.CoachFilter.WITHOUT_COACH) },
                                 label = { Text(stringResource(Res.string.team_filter_without_coach)) },
                             )
+                            FilterChip(
+                                selected = coachFilter == TeamListViewModel.CoachFilter.ARCHIVED,
+                                onClick = { viewModel.onCoachFilterChanged(TeamListViewModel.CoachFilter.ARCHIVED) },
+                                label = { Text(stringResource(Res.string.team_filter_archived)) },
+                            )
                         }
                     }
                     val coachEmailMap = clubMembers.associate { it.userId to it.email }
                     if (state.teams.isEmpty()) {
-                        EmptyTeamsMessage(modifier = Modifier.weight(1f).fillMaxWidth())
+                        EmptyTeamsMessage(
+                            showingArchived = coachFilter == TeamListViewModel.CoachFilter.ARCHIVED,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        )
                     } else {
                         TeamsListContent(
                             teams = state.teams,
@@ -149,8 +178,11 @@ fun TeamListScreen(
                             onAssignCoach = { team -> viewModel.requestAssignCoach(team) },
                             onDeletePendingAssignment = { team -> viewModel.deletePendingAssignment(team) },
                             onRemoveCoach = { team -> removeCoachDialogTeam = team },
+                            onArchive = { team -> archiveDialogTeam = team },
+                            onUnarchive = { team -> viewModel.unarchiveTeam(team) },
                             coachEmailMap = coachEmailMap,
                             assigningCoachToTeamId = assigningCoachToTeamId,
+                            archivingTeamIds = archivingTeamIds,
                             isPresident = isPresident,
                             matchStatusByTeam = matchStatusByTeam,
                         )
@@ -201,6 +233,30 @@ fun TeamListScreen(
         )
     }
 
+    archiveDialogTeam?.let { team ->
+        ArchiveTeamDialog(
+            hasUnfinishedMatch = matchStatusByTeam[team.id]?.hasUnfinishedMatch == true,
+            onConfirm = {
+                viewModel.archiveTeam(team)
+                archiveDialogTeam = null
+            },
+            onDismiss = { archiveDialogTeam = null },
+        )
+    }
+
+    if (archiveFailed) {
+        AlertDialog(
+            onDismissRequest = { viewModel.onArchiveErrorShown() },
+            title = { Text(stringResource(Res.string.save_error_title)) },
+            text = { Text(stringResource(Res.string.archive_team_error_message)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.onArchiveErrorShown() }) {
+                    Text(stringResource(Res.string.close))
+                }
+            },
+        )
+    }
+
     removeCoachDialogTeam?.let { team ->
         AlertDialog(
             onDismissRequest = { removeCoachDialogTeam = null },
@@ -229,13 +285,49 @@ fun TeamListScreen(
 }
 
 @Composable
-private fun EmptyTeamsMessage(modifier: Modifier = Modifier) {
+internal fun ArchiveTeamDialog(
+    hasUnfinishedMatch: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.archive_team)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.archive_team_confirm_message))
+                if (hasUnfinishedMatch) {
+                    Text(
+                        text = stringResource(Res.string.archive_team_match_in_progress),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(Res.string.archive_team_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun EmptyTeamsMessage(
+    showingArchived: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = stringResource(Res.string.no_teams_message),
+            text = stringResource(if (showingArchived) Res.string.no_archived_teams else Res.string.no_teams_message),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -250,8 +342,11 @@ private fun TeamsListContent(
     onAssignCoach: (Team) -> Unit,
     onDeletePendingAssignment: (Team) -> Unit,
     onRemoveCoach: (Team) -> Unit,
+    onArchive: (Team) -> Unit,
+    onUnarchive: (Team) -> Unit,
     coachEmailMap: Map<String, String>,
     assigningCoachToTeamId: String?,
+    archivingTeamIds: Set<String>,
     isPresident: Boolean,
     matchStatusByTeam: Map<String, TeamMatchInfo>,
 ) {
@@ -273,8 +368,11 @@ private fun TeamsListContent(
                 onAssignCoach = { onAssignCoach(team) },
                 onDeletePendingAssignment = { onDeletePendingAssignment(team) },
                 onRemoveCoach = { onRemoveCoach(team) },
+                onArchive = { onArchive(team) },
+                onUnarchive = { onUnarchive(team) },
                 coachEmail = team.coachId?.let { coachEmailMap[it] },
                 isAssigning = team.id == assigningCoachToTeamId,
+                isArchiving = team.id in archivingTeamIds,
                 isPresident = isPresident,
                 matchInfo = matchStatusByTeam[team.id],
             )
@@ -283,14 +381,17 @@ private fun TeamsListContent(
 }
 
 @Composable
-private fun TeamCard(
+internal fun TeamCard(
     team: Team,
     onClick: () -> Unit,
     onAssignCoach: () -> Unit,
     onDeletePendingAssignment: () -> Unit,
     onRemoveCoach: () -> Unit,
+    onArchive: () -> Unit,
+    onUnarchive: () -> Unit,
     coachEmail: String? = null,
     isAssigning: Boolean = false,
+    isArchiving: Boolean = false,
     isPresident: Boolean = false,
     matchInfo: TeamMatchInfo? = null,
 ) {
@@ -303,12 +404,31 @@ private fun TeamCard(
                     .fillMaxWidth()
                     .padding(16.dp),
         ) {
-            Text(
-                text = team.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = team.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isPresident && !team.archived) {
+                    IconButton(
+                        onClick = onArchive,
+                        enabled = !isArchiving,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Archive,
+                            contentDescription = stringResource(Res.string.archive_team),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
 
             if (team.coachName.isNotBlank()) {
                 Row(
@@ -377,7 +497,21 @@ private fun TeamCard(
             }
 
             val pendingEmail = team.pendingCoachEmail
-            if (isPresident && pendingEmail != null) {
+            if (isPresident && team.archived) {
+                Button(
+                    onClick = onUnarchive,
+                    enabled = !isArchiving,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Unarchive,
+                        contentDescription = null,
+                        modifier = Modifier.size(BUTTON_ICON_SIZE),
+                    )
+                    Spacer(modifier = Modifier.width(BUTTON_ICON_SPACING))
+                    Text(text = stringResource(Res.string.unarchive_team))
+                }
+            } else if (isPresident && pendingEmail != null) {
                 Row(modifier = Modifier.padding(top = 8.dp)) {
                     Text(
                         text = stringResource(Res.string.pending_coach_assignment) + ": ",

@@ -4,6 +4,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.AcceptTeamInvitationUs
 import com.jesuslcorominas.teamflowmanager.domain.usecase.AddPendingSubstitutionUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.AddPlayerUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ArchiveMatchUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.ArchiveTeamUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.AssignCoachToTeamUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ClearPendingSubstitutionsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ClearTeamCoachUseCase
@@ -95,6 +96,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.SubscribeToClubNotific
 import com.jesuslcorominas.teamflowmanager.domain.usecase.SyncFcmTokenUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.SynchronizeTimeUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UnarchiveMatchUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.UnarchiveTeamUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UnsubscribeFromClubNotificationsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdateClubUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.UpdateGlobalNotificationPreferenceUseCase
@@ -108,6 +110,7 @@ import com.jesuslcorominas.teamflowmanager.usecase.AcceptTeamInvitationUseCaseIm
 import com.jesuslcorominas.teamflowmanager.usecase.AddPendingSubstitutionUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.AddPlayerUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.ArchiveMatchUseCaseImpl
+import com.jesuslcorominas.teamflowmanager.usecase.ArchiveTeamUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.AssignCoachToTeamUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.ClearPendingSubstitutionsUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.ClearTeamCoachUseCaseImpl
@@ -199,6 +202,7 @@ import com.jesuslcorominas.teamflowmanager.usecase.SubscribeToClubNotificationsU
 import com.jesuslcorominas.teamflowmanager.usecase.SyncFcmTokenUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.SynchronizeTimeUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.UnarchiveMatchUseCaseImpl
+import com.jesuslcorominas.teamflowmanager.usecase.UnarchiveTeamUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.UnsubscribeFromClubNotificationsUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.UpdateClubUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.UpdateGlobalNotificationPreferenceUseCaseImpl
@@ -231,6 +235,8 @@ internal val useCaseInternalModule =
         singleOf(::NotifyPresidentOnMemberWaitingUseCaseImpl) bind NotifyPresidentOnMemberWaitingUseCase::class
         singleOf(::AssignCoachToTeamUseCaseImpl) bind AssignCoachToTeamUseCase::class
         singleOf(::ClearTeamCoachUseCaseImpl) bind ClearTeamCoachUseCase::class
+        singleOf(::ArchiveTeamUseCaseImpl) bind ArchiveTeamUseCase::class
+        singleOf(::UnarchiveTeamUseCaseImpl) bind UnarchiveTeamUseCase::class
         singleOf(::SelfAssignAsCoachUseCaseImpl) bind SelfAssignAsCoachUseCase::class
         singleOf(::CreatePendingCoachAssignmentUseCaseImpl) bind CreatePendingCoachAssignmentUseCase::class
         singleOf(::DeletePendingCoachAssignmentUseCaseImpl) bind DeletePendingCoachAssignmentUseCase::class
