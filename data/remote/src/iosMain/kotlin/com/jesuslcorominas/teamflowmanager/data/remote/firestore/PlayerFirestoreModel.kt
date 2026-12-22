@@ -10,6 +10,7 @@ data class PlayerFirestoreModel(
     @Transient val id: String = "",
     val firstName: String = "",
     val lastName: String = "",
+    val jerseyName: String = "",
     val number: Int = 0,
     val positions: String = "",
     val teamId: String = "",
@@ -25,6 +26,7 @@ fun PlayerFirestoreModel.toDomain(): Player =
         id = id,
         firstName = firstName,
         lastName = lastName,
+        jerseyName = jerseyName,
         number = number,
         positions =
             positions
@@ -41,6 +43,7 @@ fun Player.toFirestoreModel(): PlayerFirestoreModel =
         id = id,
         firstName = firstName,
         lastName = lastName,
+        jerseyName = jerseyName,
         number = number,
         positions = positions.joinToString(",") { it.id },
         teamId = teamId,

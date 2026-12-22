@@ -97,13 +97,14 @@ fun PlayerWizardScreen(
                                 PlayerDataStep(
                                     initialFirstName = wizardViewModel.getFirstName(),
                                     initialLastName = wizardViewModel.getLastName(),
+                                    initialJerseyName = wizardViewModel.getJerseyName(),
                                     initialNumber = wizardViewModel.getNumber(),
                                     initialIsCaptain = wizardViewModel.getIsCaptain(),
                                     numberRuleError = numberError,
                                     isValidatingNumber = isValidatingNumber,
                                     onNumberEdited = { wizardViewModel.clearNumberError() },
-                                    onDataChanged = { firstName, lastName, number, isCaptain ->
-                                        wizardViewModel.setPlayerData(firstName, lastName, number, isCaptain)
+                                    onDataChanged = { firstName, lastName, jerseyName, number, isCaptain ->
+                                        wizardViewModel.setPlayerData(firstName, lastName, jerseyName, number, isCaptain)
                                     },
                                     onNext = { wizardViewModel.goToNextStep() },
                                     onCancel = { pendingChanges -> wizardViewModel.requestBack(onNavigateBack, pendingChanges) },

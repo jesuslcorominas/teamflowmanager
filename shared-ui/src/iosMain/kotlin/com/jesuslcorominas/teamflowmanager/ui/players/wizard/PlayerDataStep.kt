@@ -51,6 +51,8 @@ import teamflowmanager.shared_ui.generated.resources.cancel
 import teamflowmanager.shared_ui.generated.resources.first_name
 import teamflowmanager.shared_ui.generated.resources.first_name_required
 import teamflowmanager.shared_ui.generated.resources.is_captain
+import teamflowmanager.shared_ui.generated.resources.jersey_name
+import teamflowmanager.shared_ui.generated.resources.jersey_name_required
 import teamflowmanager.shared_ui.generated.resources.last_name
 import teamflowmanager.shared_ui.generated.resources.next
 import teamflowmanager.shared_ui.generated.resources.number
@@ -61,12 +63,13 @@ import teamflowmanager.shared_ui.generated.resources.player_data_step_title
 actual fun PlayerDataStep(
     initialFirstName: String,
     initialLastName: String,
+    initialJerseyName: String,
     initialNumber: String,
     initialIsCaptain: Boolean,
     numberRuleError: PlayerNumberError?,
     isValidatingNumber: Boolean,
     onNumberEdited: () -> Unit,
-    onDataChanged: (String, String, String, Boolean) -> Unit,
+    onDataChanged: (firstName: String, lastName: String, jerseyName: String, number: String, isCaptain: Boolean) -> Unit,
     onNext: () -> Unit,
     onCancel: (hasPendingChanges: Boolean) -> Unit,
     onPendingChangesChange: (Boolean) -> Unit,
@@ -76,13 +79,16 @@ actual fun PlayerDataStep(
 
     var firstName by remember(initialFirstName) { mutableStateOf(initialFirstName) }
     var lastName by remember(initialLastName) { mutableStateOf(initialLastName) }
+    var jerseyName by remember(initialJerseyName) { mutableStateOf(initialJerseyName) }
     var number by remember(initialNumber) { mutableStateOf(initialNumber) }
     var isCaptain by remember(initialIsCaptain) { mutableStateOf(initialIsCaptain) }
 
     var firstNameError by remember { mutableStateOf<String?>(null) }
+    var jerseyNameError by remember { mutableStateOf<String?>(null) }
     var numberError by remember { mutableStateOf<String?>(null) }
 
     val firstNameRequired = stringResource(Res.string.first_name_required)
+    val jerseyNameRequired = stringResource(Res.string.jersey_name_required)
     val numberRequired = stringResource(Res.string.number_required)
     // The range and duplicate rules are checked by the ViewModel; only "required" stays local.
     val numberRuleMessage = numberRuleError?.let { stringResource(it.message) }
@@ -91,13 +97,15 @@ actual fun PlayerDataStep(
     val validateAndNext = {
         firstName = firstName.trim()
         lastName = lastName.trim()
+        jerseyName = jerseyName.trim()
         number = number.trim()
 
         firstNameError = if (firstName.isBlank()) firstNameRequired else null
+        jerseyNameError = if (jerseyName.isBlank()) jerseyNameRequired else null
         numberError = if (number.isBlank()) numberRequired else null
 
-        if (firstNameError == null && numberError == null) {
-            onDataChanged(firstName, lastName, number, isCaptain)
+        if (firstNameError == null && jerseyNameError == null && numberError == null) {
+            onDataChanged(firstName, lastName, jerseyName, number, isCaptain)
             onNext()
         }
     }
@@ -107,10 +115,12 @@ actual fun PlayerDataStep(
         hasPendingPlayerDataChanges(
             firstName = firstName,
             lastName = lastName,
+            jerseyName = jerseyName,
             number = number,
             isCaptain = isCaptain,
             initialFirstName = initialFirstName,
             initialLastName = initialLastName,
+            initialJerseyName = initialJerseyName,
             initialNumber = initialNumber,
             initialIsCaptain = initialIsCaptain,
         )
@@ -193,6 +203,29 @@ actual fun PlayerDataStep(
                     lastName = it
                 },
                 label = { Text(stringResource(Res.string.last_name)) },
+                keyboardOptions =
+                    KeyboardOptions(
+                        imeAction = ImeAction.Next,
+                        capitalization = KeyboardCapitalization.Words,
+                    ),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+            )
+
+            AppTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = jerseyName,
+                onValueChange = {
+                    jerseyName = it
+                    jerseyNameError = null
+                },
+                label = { Text(stringResource(Res.string.jersey_name)) },
+                isError = jerseyNameError != null,
+                supportingText =
+                    if (jerseyNameError != null) {
+                        { Text(jerseyNameError!!) }
+                    } else {
+                        null
+                    },
                 keyboardOptions =
                     KeyboardOptions(
                         imeAction = ImeAction.Next,

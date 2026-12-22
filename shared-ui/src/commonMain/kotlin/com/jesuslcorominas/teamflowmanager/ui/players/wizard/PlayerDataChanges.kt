@@ -8,14 +8,17 @@ package com.jesuslcorominas.teamflowmanager.ui.players.wizard
 internal fun hasPendingPlayerDataChanges(
     firstName: String,
     lastName: String,
+    jerseyName: String,
     number: String,
     isCaptain: Boolean,
     initialFirstName: String,
     initialLastName: String,
+    initialJerseyName: String,
     initialNumber: String,
     initialIsCaptain: Boolean,
 ): Boolean =
     firstName != initialFirstName ||
         lastName != initialLastName ||
+        jerseyName != initialJerseyName ||
         number != initialNumber ||
         isCaptain != initialIsCaptain

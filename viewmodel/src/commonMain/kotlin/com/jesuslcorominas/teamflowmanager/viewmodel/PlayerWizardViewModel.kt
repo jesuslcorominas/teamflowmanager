@@ -69,6 +69,7 @@ class PlayerWizardViewModel(
     // Player data being built/edited
     private var firstName: String = ""
     private var lastName: String = ""
+    private var jerseyName: String = ""
     private var number: String = ""
     private var isCaptain: Boolean = false
     private var selectedPositions: List<Position> = emptyList()
@@ -76,6 +77,7 @@ class PlayerWizardViewModel(
     // Original data for change detection
     private var originalFirstName: String = ""
     private var originalLastName: String = ""
+    private var originalJerseyName: String = ""
     private var originalNumber: String = ""
     private var originalIsCaptain: Boolean = false
     private var originalPositions: List<Position> = emptyList()
@@ -94,6 +96,8 @@ class PlayerWizardViewModel(
             if (player != null) {
                 firstName = player.firstName
                 lastName = player.lastName
+                // Players saved before the field existed have no shirt name: suggest the first name.
+                jerseyName = player.jerseyName.ifBlank { player.firstName }
                 number = player.number.toString()
                 isCaptain = player.isCaptain
                 selectedPositions = player.positions
@@ -101,6 +105,8 @@ class PlayerWizardViewModel(
                 // Store original values
                 originalFirstName = player.firstName
                 originalLastName = player.lastName
+                // The suggestion is not an edit, so it is the original value too.
+                originalJerseyName = jerseyName
                 originalNumber = player.number.toString()
                 originalIsCaptain = player.isCaptain
                 originalPositions = player.positions
@@ -115,6 +121,7 @@ class PlayerWizardViewModel(
     private fun initializeForCreate() {
         firstName = ""
         lastName = ""
+        jerseyName = ""
         number = ""
         isCaptain = false
         selectedPositions = emptyList()
@@ -122,6 +129,7 @@ class PlayerWizardViewModel(
         // Store original values (empty for create)
         originalFirstName = ""
         originalLastName = ""
+        originalJerseyName = ""
         originalNumber = ""
         originalIsCaptain = false
         originalPositions = emptyList()
@@ -132,11 +140,13 @@ class PlayerWizardViewModel(
     fun setPlayerData(
         firstName: String,
         lastName: String,
+        jerseyName: String,
         number: String,
         isCaptain: Boolean,
     ) {
         this.firstName = firstName
         this.lastName = lastName
+        this.jerseyName = jerseyName
         this.number = number
         this.isCaptain = isCaptain
     }
@@ -149,6 +159,8 @@ class PlayerWizardViewModel(
 
     fun getLastName() = lastName
 
+    fun getJerseyName() = jerseyName
+
     fun getNumber() = number
 
     fun getIsCaptain() = isCaptain
@@ -160,6 +172,7 @@ class PlayerWizardViewModel(
     fun hasUnsavedChanges(): Boolean {
         return firstName != originalFirstName ||
             lastName != originalLastName ||
+            jerseyName != originalJerseyName ||
             number != originalNumber ||
             isCaptain != originalIsCaptain ||
             selectedPositions != originalPositions
@@ -256,6 +269,7 @@ class PlayerWizardViewModel(
                     positions = selectedPositions,
                     teamId = "", // resolved server-side on insert
                     isCaptain = isCaptain,
+                    jerseyName = jerseyName,
                 )
 
             val currentCaptain = getCaptainPlayerUseCase.invoke()

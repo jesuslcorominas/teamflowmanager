@@ -189,7 +189,7 @@ fun PlayerActivityChart(
                         val color = playerColors[index % playerColors.size]
                         ToggleLegendItem(
                             color = color,
-                            label = "${player.number}. ${player.firstName}",
+                            label = "${player.number}. ${player.displayName}",
                             isEnabled = true,
                             isChecked = visibleLines["player_${player.id}"] ?: true,
                             onCheckedChange = { visibleLines["player_${player.id}"] = it },
