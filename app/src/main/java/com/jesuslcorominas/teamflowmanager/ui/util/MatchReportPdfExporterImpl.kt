@@ -670,7 +670,7 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
             is TimelineEvent.StartingLineup -> {
                 val playerNames =
                     event.players.take(5).joinToString(", ") {
-                        "${it.number}. ${it.firstName}"
+                        "${it.number}. ${it.displayName}"
                     }
                 val suffix = if (event.players.size > 5) " (+${event.players.size - 5})" else ""
                 "${context.getString(R.string.timeline_starting_lineup)}: $playerNames$suffix"
@@ -690,7 +690,7 @@ class MatchReportPdfExporterImpl(private val context: Context) : MatchReportPdfE
             is TimelineEvent.Substitution -> {
                 "${context.getString(
                     R.string.timeline_substitution,
-                )}: ${event.playerIn.firstName} ↑ ${event.playerOut.firstName} ↓"
+                )}: ${event.playerIn.displayName} ↑ ${event.playerOut.displayName} ↓"
             }
             is TimelineEvent.Timeout -> context.getString(R.string.timeline_timeout)
             is TimelineEvent.PeriodBreak -> context.getString(R.string.timeline_halftime)

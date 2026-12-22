@@ -60,7 +60,7 @@ class MatchScreenAggregateScorersTest {
         assertEquals(3, totalCountedNonOpponentGoals)
         assertEquals(1, result.unknownScorerCount)
         assertEquals(1, result.ownGoalCount)
-        assertEquals(listOf(ScorerEntry("${playerA.firstName} ${playerA.lastName}", 1)), result.scorers)
+        assertEquals(listOf(ScorerEntry(playerA.displayName, 1)), result.scorers)
     }
 
     @Test

@@ -263,7 +263,7 @@ internal class IosMatchReportPdfExporterImpl : MatchReportPdfExporter {
     ): String =
         when (event) {
             is TimelineEvent.StartingLineup -> {
-                val names = event.players.take(5).joinToString(", ") { "${it.number}. ${it.firstName}" }
+                val names = event.players.take(5).joinToString(", ") { "${it.number}. ${it.displayName}" }
                 val extra = if (event.players.size > 5) " (+${event.players.size - 5})" else ""
                 "Alineación inicial: $names$extra"
             }
@@ -278,7 +278,7 @@ internal class IosMatchReportPdfExporterImpl : MatchReportPdfExporter {
                 }
             }
             is TimelineEvent.Substitution ->
-                "Cambio: ${event.playerIn.firstName} ↑  ${event.playerOut.firstName} ↓"
+                "Cambio: ${event.playerIn.displayName} ↑  ${event.playerOut.displayName} ↓"
             is TimelineEvent.Timeout -> "Tiempo muerto"
             is TimelineEvent.PeriodBreak -> "Descanso (periodo ${event.periodNumber})"
         }

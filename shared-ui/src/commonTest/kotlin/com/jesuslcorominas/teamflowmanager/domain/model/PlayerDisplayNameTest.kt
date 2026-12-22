@@ -7,6 +7,7 @@ class PlayerDisplayNameTest {
     private fun player(
         firstName: String,
         lastName: String,
+        jerseyName: String = "",
     ) = Player(
         id = "1",
         firstName = firstName,
@@ -15,30 +16,36 @@ class PlayerDisplayNameTest {
         positions = emptyList(),
         teamId = "team",
         isCaptain = false,
+        jerseyName = jerseyName,
     )
 
     @Test
-    fun `joins first name and surname when both are present`() {
-        assertEquals("Martin Guerra", player("Martin", "Guerra").displayName)
+    fun `shows the shirt name instead of the first name and surname`() {
+        assertEquals("Tino", player("Martin", "Guerra", jerseyName = "Tino").displayName)
     }
 
     @Test
-    fun `omits the surname when it is empty without leaving a trailing space`() {
-        assertEquals("Javi", player("Javi", "").displayName)
+    fun `trims the shirt name`() {
+        assertEquals("Tino", player("Martin", "Guerra", jerseyName = " Tino ").displayName)
     }
 
     @Test
-    fun `omits the surname when it is only whitespace`() {
-        assertEquals("Javi", player("Javi", "   ").displayName)
+    fun `falls back to the first name without the surname when there is no shirt name`() {
+        assertEquals("Martin", player("Martin", "Guerra").displayName)
     }
 
     @Test
-    fun `falls back to the surname when the first name is blank`() {
+    fun `falls back to the first name when the shirt name is only whitespace`() {
+        assertEquals("Martin", player("Martin", "Guerra", jerseyName = "   ").displayName)
+    }
+
+    @Test
+    fun `falls back to the surname when the other names are blank`() {
         assertEquals("Guerra", player("", "Guerra").displayName)
     }
 
     @Test
-    fun `is empty when both parts are blank`() {
+    fun `is empty when every name is blank`() {
         assertEquals("", player("", "").displayName)
     }
 }
