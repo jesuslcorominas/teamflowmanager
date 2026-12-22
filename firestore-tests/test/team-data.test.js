@@ -68,6 +68,11 @@ describe('team data written by its coach', () => {
     await assertFails(deleteDoc(doc(dbAs(env, U.coachB), 'matches/existingA')));
   });
 
+  it('coach writes in a subcollection of their match; other coaches cannot', async () => {
+    await assertSucceeds(setDoc(doc(dbAs(env, U.coachA), 'matches/existingA/events/e1'), { type: 'NOTE' }));
+    await assertFails(setDoc(doc(dbAs(env, U.coachB), 'matches/existingA/events/e1'), { type: 'NOTE' }));
+  });
+
   it('president who coaches no team cannot write team data', async () => {
     await assertFails(setDoc(doc(dbAs(env, U.president), 'matches/new1'), match('new1', 'teamA')));
   });
