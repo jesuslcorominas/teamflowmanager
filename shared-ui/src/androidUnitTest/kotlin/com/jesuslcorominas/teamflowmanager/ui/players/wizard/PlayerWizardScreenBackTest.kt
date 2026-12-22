@@ -141,7 +141,6 @@ class PlayerWizardScreenBackTest : ComposeUiTestBase() {
             validatePlayerNumberUseCase = validatePlayerNumber,
             analyticsTracker = mockk(relaxed = true),
             crashReporter = mockk(relaxed = true),
-            featureFlags = mockk(relaxed = true),
         )
     }
 

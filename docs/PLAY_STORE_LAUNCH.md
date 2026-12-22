@@ -56,7 +56,7 @@ Mantener ambas coherentes: una discrepancia es motivo de rechazo.
 | Nombre | Sí | Sí | Funciones de la app, gestión de la cuenta |
 | Dirección de correo | Sí | Sí | Funciones de la app, gestión de la cuenta |
 | ID de usuario | Sí | Sí | Funciones de la app, gestión de la cuenta |
-| Fotos | Sí | No | Funciones de la app (ficha del jugador) |
+| Fotos | Sí (solo las añadidas con versiones anteriores, hasta que se borren) | No | Funciones de la app (ficha del jugador) |
 | Otra información generada por el usuario | Sí | No | Funciones de la app (clubes, equipos, partidos) |
 | Interacciones con la app | Sí | No | Analíticas |
 | Registros de fallos | Sí | No | Analíticas, diagnóstico |
@@ -68,7 +68,6 @@ archivos del dispositivo ni historial de navegación.
 
 **Permisos a justificar en la ficha**
 
-- `CAMERA` — tomar la fotografía del jugador desde la propia app.
 - `POST_NOTIFICATIONS` — avisos de partido, goles y asignaciones de equipo.
 
 ---
@@ -132,7 +131,7 @@ GESTIÓN DEL CLUB Y DEL EQUIPO
 • Organiza tu club con varios equipos y asigna roles: propietario, presidente,
   entrenador y staff.
 • Fútbol 5, 7, 8 u 11: elige el formato de cada equipo.
-• Ficha de jugador completa: nombre, dorsal, posiciones, capitán y fotografía.
+• Ficha de jugador completa: nombre, dorsal, posiciones y capitán.
 • Invita a tu cuerpo técnico al club con un código y asigna a cada entrenador su
   equipo.
 

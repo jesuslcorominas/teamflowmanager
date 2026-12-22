@@ -26,7 +26,6 @@
 -dontwarn com.google.firebase.firestore.**
 -keep class com.google.firebase.** { *; }
 -dontwarn com.google.firebase.**
--keep class com.google.firebase.storage.** { *; }
 
 # === Modelos Firestore del módulo :data:remote ===
 -keep class com.jesuslcorominas.teamflowmanager.data.remote.firestore.** { *; }

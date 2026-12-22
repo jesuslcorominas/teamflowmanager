@@ -353,11 +353,6 @@
     <string name="player_data_step_title">Player Data</string>
     <string name="player_positions_step_title">Player Positions</string>
     <string name="player_positions_step_subtitle">Select the positions this player can play</string>
-    <string name="player_image">Player image</string>
-    <string name="tap_to_add_photo">Tap to add photo</string>
-    <string name="select_image_source">Select image source</string>
-    <string name="camera">Camera</string>
-    <string name="gallery">Gallery</string>
 
     <!-- Settings Strings -->
     <string name="settings_title">Settings</string>

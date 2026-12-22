@@ -4,7 +4,6 @@ import com.google.firebase.Firebase
 import com.google.firebase.app
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.storage.FirebaseStorage
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.AccountDeletionDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.AuthDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubDataSource
@@ -13,7 +12,6 @@ import com.jesuslcorominas.teamflowmanager.data.core.datasource.DynamicLinkDataS
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.FcmDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.FcmTokenProviderDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.GoalDataSource
-import com.jesuslcorominas.teamflowmanager.data.core.datasource.ImageStorageDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.MatchDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.MatchOperationDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationPermissionDataSource
@@ -38,7 +36,6 @@ import com.jesuslcorominas.teamflowmanager.data.remote.datasource.FcmNotificatio
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.FcmTokenProviderDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.FirebaseAuthDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.FirebaseDynamicLinkDataSourceImpl
-import com.jesuslcorominas.teamflowmanager.data.remote.datasource.FirebaseStorageDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.FirestoreTimeProvider
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.GoalFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.MatchFirestoreDataSourceImpl
@@ -75,13 +72,11 @@ internal val firebaseModule =
     module {
         single { FirebaseAuth.getInstance() }
         single { FirebaseFirestore.getInstance() }
-        single { FirebaseStorage.getInstance() }
         singleOf(::FirebaseAuthDataSourceImpl) bind AuthDataSource::class
         single<FcmDataSource> { AndroidFcmDataSourceImpl(get(), get()) }
         singleOf(::FcmTokenProviderDataSourceImpl) bind FcmTokenProviderDataSource::class
         singleOf(::FcmNotificationTopicDataSourceImpl) bind NotificationTopicDataSource::class
         single<NotificationPermissionDataSource> { NotificationPermissionDataSourceImpl(androidApplication()) }
-        singleOf(::FirebaseStorageDataSourceImpl) bind ImageStorageDataSource::class
         single<DynamicLinkDataSource> {
             FirebaseDynamicLinkDataSourceImpl(shortLinkApi = get())
         }

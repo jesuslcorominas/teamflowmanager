@@ -161,7 +161,7 @@ Los siguientes eventos ya están implementados en el código:
 - `team_created`, `team_updated`, `team_deleted`, `team_viewed`
 
 #### Gestión de Jugadores
-- `player_created`, `player_updated`, `player_deleted`, `player_photo_added`
+- `player_created`, `player_updated`, `player_deleted`
 
 #### Gestión de Partidos
 - `match_created`, `match_started`, `match_paused`, `match_resumed`

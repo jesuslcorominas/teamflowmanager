@@ -19,6 +19,8 @@ data class PlayerFirestoreModel(
     @get:PropertyName("captain")
     @set:PropertyName("captain")
     var isCaptain: Boolean = false,
+    // Legacy: the app no longer handles player photos. Only kept so that saving a player does not
+    // drop the reference account deletion uses to remove the file from Storage (#544).
     val imageUri: String? = null,
     val deleted: Boolean = false,
 ) {
@@ -49,7 +51,6 @@ fun PlayerFirestoreModel.toDomain(): Player =
                 .mapNotNull { Position.fromId(it.trim()) },
         teamId = teamId,
         isCaptain = isCaptain,
-        imageUri = imageUri,
         deleted = deleted,
     )
 
@@ -62,6 +63,5 @@ fun Player.toFirestoreModel(): PlayerFirestoreModel =
         positions = positions.joinToString(",") { it.id },
         teamId = teamId,
         isCaptain = isCaptain,
-        imageUri = imageUri,
         deleted = deleted,
     )

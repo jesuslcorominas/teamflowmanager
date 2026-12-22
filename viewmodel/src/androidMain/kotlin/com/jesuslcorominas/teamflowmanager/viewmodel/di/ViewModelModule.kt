@@ -117,7 +117,6 @@ val viewModelModule =
                 validatePlayerNumberUseCase = get(),
                 analyticsTracker = get(),
                 crashReporter = get(),
-                featureFlags = get(),
             )
         }
         viewModel { params ->
