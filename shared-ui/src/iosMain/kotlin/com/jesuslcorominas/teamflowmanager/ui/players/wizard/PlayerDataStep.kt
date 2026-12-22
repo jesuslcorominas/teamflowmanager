@@ -56,7 +56,6 @@ import teamflowmanager.shared_ui.generated.resources.next
 import teamflowmanager.shared_ui.generated.resources.number
 import teamflowmanager.shared_ui.generated.resources.number_required
 import teamflowmanager.shared_ui.generated.resources.player_data_step_title
-import teamflowmanager.shared_ui.generated.resources.tap_to_add_photo
 
 @Composable
 actual fun PlayerDataStep(
@@ -64,12 +63,10 @@ actual fun PlayerDataStep(
     initialLastName: String,
     initialNumber: String,
     initialIsCaptain: Boolean,
-    initialImageUri: String?,
-    isImageUploadEnabled: Boolean,
     numberRuleError: PlayerNumberError?,
     isValidatingNumber: Boolean,
     onNumberEdited: () -> Unit,
-    onDataChanged: (String, String, String, Boolean, String?) -> Unit,
+    onDataChanged: (String, String, String, Boolean) -> Unit,
     onNext: () -> Unit,
     onCancel: (hasPendingChanges: Boolean) -> Unit,
     onPendingChangesChange: (Boolean) -> Unit,
@@ -100,7 +97,7 @@ actual fun PlayerDataStep(
         numberError = if (number.isBlank()) numberRequired else null
 
         if (firstNameError == null && numberError == null) {
-            onDataChanged(firstName, lastName, number, isCaptain, initialImageUri)
+            onDataChanged(firstName, lastName, number, isCaptain)
             onNext()
         }
     }
@@ -160,16 +157,6 @@ actual fun PlayerDataStep(
                         contentDescription = null,
                         modifier = Modifier.size(60.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                // No picker on iOS yet (#360), so the hint only shows if one is ever offered.
-                if (isImageUploadEnabled) {
-                    Spacer(modifier = Modifier.height(TFMSpacing.spacing01))
-                    Text(
-                        text = stringResource(Res.string.tap_to_add_photo),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

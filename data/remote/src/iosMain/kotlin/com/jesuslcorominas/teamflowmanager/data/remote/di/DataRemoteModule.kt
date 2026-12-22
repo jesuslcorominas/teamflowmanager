@@ -8,7 +8,6 @@ import com.jesuslcorominas.teamflowmanager.data.core.datasource.DynamicLinkDataS
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.FcmDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.FcmTokenProviderDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.GoalDataSource
-import com.jesuslcorominas.teamflowmanager.data.core.datasource.ImageStorageDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.MatchDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.MatchOperationDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationPermissionDataSource
@@ -33,7 +32,6 @@ import com.jesuslcorominas.teamflowmanager.data.remote.datasource.IosNotificatio
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.MatchFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.MatchOperationFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.NoOpDynamicLinkDataSource
-import com.jesuslcorominas.teamflowmanager.data.remote.datasource.NoOpImageStorageDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.NotificationPreferencesFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.PendingCoachAssignmentFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.PlayerFirestoreDataSourceImpl
@@ -107,7 +105,6 @@ actual val dataRemoteModule: Module =
         singleOf(::ClubFirestoreDataSourceImpl) bind ClubDataSource::class
         singleOf(::PlayerTimeFirestoreDataSourceImpl) bind PlayerTimeDataSource::class
         singleOf(::MatchOperationFirestoreDataSourceImpl) bind MatchOperationDataSource::class
-        single<ImageStorageDataSource> { NoOpImageStorageDataSource() }
         single<DynamicLinkDataSource> { NoOpDynamicLinkDataSource() }
 
         // Push notifications (FCM over APNs)

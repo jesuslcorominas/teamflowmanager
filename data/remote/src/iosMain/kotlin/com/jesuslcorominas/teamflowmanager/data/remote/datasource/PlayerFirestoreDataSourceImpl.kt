@@ -219,9 +219,14 @@ class PlayerFirestoreDataSourceImpl(
         val teamDocId =
             getTeamDocumentId()
                 ?: throw IllegalStateException("No team found for current user")
-        val model = player.toFirestoreModel().copy(id = player.id, teamId = teamDocId)
         try {
-            firestore.collection(PLAYERS_COLLECTION).document(player.id).set(model)
+            val docRef = firestore.collection(PLAYERS_COLLECTION).document(player.id)
+            // set() replaces the whole document. Player photos are gone from the app, but account
+            // deletion still needs the stored reference to remove the file, so it is carried over.
+            // A failed read must abort the save: writing without it would orphan the photo.
+            val stored = docRef.get()
+            val storedImageUri = if (stored.exists) stored.data<PlayerFirestoreModel>().imageUri else null
+            docRef.set(player.toFirestoreModel().copy(id = player.id, teamId = teamDocId, imageUri = storedImageUri))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

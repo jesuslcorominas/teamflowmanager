@@ -6,7 +6,6 @@ import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsEvent
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
-import com.jesuslcorominas.teamflowmanager.domain.config.FeatureFlags
 import com.jesuslcorominas.teamflowmanager.domain.model.InvalidPlayerNumberException
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerNumberError
@@ -40,12 +39,7 @@ class PlayerWizardViewModel(
     private val validatePlayerNumberUseCase: ValidatePlayerNumberUseCase,
     private val analyticsTracker: AnalyticsTracker,
     private val crashReporter: CrashReporter,
-    private val featureFlags: FeatureFlags,
 ) : ViewModel() {
-    /** Whether the photo picker is offered in the wizard. Remotely switchable. */
-    val isImageUploadEnabled: Boolean
-        get() = featureFlags.isPlayerImageUploadEnabled
-
     private val _uiState = MutableStateFlow<PlayerWizardUiState>(PlayerWizardUiState.Loading)
     val uiState: StateFlow<PlayerWizardUiState> = _uiState.asStateFlow()
 
@@ -77,7 +71,6 @@ class PlayerWizardViewModel(
     private var lastName: String = ""
     private var number: String = ""
     private var isCaptain: Boolean = false
-    private var imageUri: String? = null
     private var selectedPositions: List<Position> = emptyList()
 
     // Original data for change detection
@@ -85,7 +78,6 @@ class PlayerWizardViewModel(
     private var originalLastName: String = ""
     private var originalNumber: String = ""
     private var originalIsCaptain: Boolean = false
-    private var originalImageUri: String? = null
     private var originalPositions: List<Position> = emptyList()
 
     init {
@@ -104,7 +96,6 @@ class PlayerWizardViewModel(
                 lastName = player.lastName
                 number = player.number.toString()
                 isCaptain = player.isCaptain
-                imageUri = player.imageUri
                 selectedPositions = player.positions
 
                 // Store original values
@@ -112,7 +103,6 @@ class PlayerWizardViewModel(
                 originalLastName = player.lastName
                 originalNumber = player.number.toString()
                 originalIsCaptain = player.isCaptain
-                originalImageUri = player.imageUri
                 originalPositions = player.positions
 
                 _uiState.value = PlayerWizardUiState.Ready
@@ -127,7 +117,6 @@ class PlayerWizardViewModel(
         lastName = ""
         number = ""
         isCaptain = false
-        imageUri = null
         selectedPositions = emptyList()
 
         // Store original values (empty for create)
@@ -135,7 +124,6 @@ class PlayerWizardViewModel(
         originalLastName = ""
         originalNumber = ""
         originalIsCaptain = false
-        originalImageUri = null
         originalPositions = emptyList()
 
         _uiState.value = PlayerWizardUiState.Ready
@@ -146,13 +134,11 @@ class PlayerWizardViewModel(
         lastName: String,
         number: String,
         isCaptain: Boolean,
-        imageUri: String?,
     ) {
         this.firstName = firstName
         this.lastName = lastName
         this.number = number
         this.isCaptain = isCaptain
-        this.imageUri = imageUri
     }
 
     fun setPositions(positions: List<Position>) {
@@ -167,8 +153,6 @@ class PlayerWizardViewModel(
 
     fun getIsCaptain() = isCaptain
 
-    fun getImageUri() = imageUri
-
     fun getSelectedPositions() = selectedPositions
 
     fun isEditMode() = playerId.isNotEmpty()
@@ -178,7 +162,6 @@ class PlayerWizardViewModel(
             lastName != originalLastName ||
             number != originalNumber ||
             isCaptain != originalIsCaptain ||
-            imageUri != originalImageUri ||
             selectedPositions != originalPositions
     }
 
@@ -273,7 +256,6 @@ class PlayerWizardViewModel(
                     positions = selectedPositions,
                     teamId = "", // resolved server-side on insert
                     isCaptain = isCaptain,
-                    imageUri = imageUri,
                 )
 
             val currentCaptain = getCaptainPlayerUseCase.invoke()

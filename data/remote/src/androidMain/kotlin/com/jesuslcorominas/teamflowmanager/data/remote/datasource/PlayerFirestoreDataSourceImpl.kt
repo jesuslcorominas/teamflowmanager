@@ -4,7 +4,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
-import com.jesuslcorominas.teamflowmanager.data.core.datasource.ImageStorageDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.PlayerDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.PlayerFirestoreModel
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.toDomain
@@ -22,12 +21,11 @@ import kotlin.coroutines.cancellation.CancellationException
 class PlayerFirestoreDataSourceImpl(
     private val firestore: FirebaseFirestore,
     private val firebaseAuth: FirebaseAuth,
-    private val imageStorageDataSource: ImageStorageDataSource,
 ) : PlayerDataSource {
     companion object {
         private const val PLAYERS_COLLECTION = "players"
         private const val TEAMS_COLLECTION = "teams"
-        private const val PLAYER_IMAGES_PATH = "players_images"
+        private const val IMAGE_URI_FIELD = "imageUri"
     }
 
     private suspend fun getTeamDocumentId(): String? {
@@ -199,8 +197,7 @@ class PlayerFirestoreDataSourceImpl(
         val teamDocId = getTeamDocumentId() ?: throw IllegalStateException("Team must exist to create a player")
         try {
             val docRef = firestore.collection(PLAYERS_COLLECTION).document()
-            val imageUrl = uploadPlayerImageIfNeeded(player.imageUri, docRef.id)
-            val firestoreModel = player.toFirestoreModel().copy(id = docRef.id, teamId = teamDocId, imageUri = imageUrl)
+            val firestoreModel = player.toFirestoreModel().copy(id = docRef.id, teamId = teamDocId)
             docRef.set(firestoreModel).await()
             return docRef.id
         } catch (e: CancellationException) {
@@ -226,56 +223,19 @@ class PlayerFirestoreDataSourceImpl(
     override suspend fun updatePlayer(player: Player) {
         val teamDocId = getTeamDocumentId() ?: throw IllegalStateException("Team must exist to update a player")
         try {
-            val currentPlayer = getPlayerById(player.id)
-            val currentImageUrl = currentPlayer?.imageUri
-
-            val newImageUrl =
-                when {
-                    player.imageUri == null -> {
-                        currentImageUrl?.let {
-                            if (isFirebaseStorageUrl(it)) imageStorageDataSource.deleteImage(it)
-                        }
-                        null
-                    }
-                    player.imageUri == currentImageUrl -> currentImageUrl
-                    player.imageUri != null && isLocalUri(player.imageUri!!) -> {
-                        currentImageUrl?.let {
-                            if (isFirebaseStorageUrl(it)) imageStorageDataSource.deleteImage(it)
-                        }
-                        uploadPlayerImageIfNeeded(player.imageUri, player.id)
-                    }
-                    else -> player.imageUri
-                }
-
-            val firestoreModel = player.toFirestoreModel().copy(id = player.id, teamId = teamDocId, imageUri = newImageUrl)
-            firestore.collection(PLAYERS_COLLECTION)
-                .document(player.id)
-                .set(firestoreModel)
-                .await()
+            val docRef = firestore.collection(PLAYERS_COLLECTION).document(player.id)
+            // set() replaces the whole document. Player photos are gone from the app, but account
+            // deletion still needs the stored reference to remove the file, so it is carried over.
+            // A failed read must abort the save: writing without it would orphan the photo.
+            val storedImageUri = docRef.get().await().getString(IMAGE_URI_FIELD)
+            val firestoreModel = player.toFirestoreModel().copy(id = player.id, teamId = teamDocId, imageUri = storedImageUri)
+            docRef.set(firestoreModel).await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             throw e
         }
     }
-
-    private suspend fun uploadPlayerImageIfNeeded(
-        imageUri: String?,
-        playerId: String,
-    ): String? {
-        if (imageUri == null) return null
-        if (isFirebaseStorageUrl(imageUri)) return imageUri
-        if (isLocalUri(imageUri)) {
-            val ownerId = firebaseAuth.currentUser?.uid ?: return null
-            val storagePath = "$PLAYER_IMAGES_PATH/$ownerId/$playerId.jpg"
-            return imageStorageDataSource.uploadImage(imageUri, storagePath)
-        }
-        return imageUri
-    }
-
-    private fun isLocalUri(uri: String): Boolean = uri.startsWith("content://") || uri.startsWith("file://")
-
-    private fun isFirebaseStorageUrl(url: String): Boolean = url.contains("firebasestorage.googleapis.com") || url.contains("storage.googleapis.com")
 
     private suspend fun clearAllCaptains(teamDocId: String) {
         val snapshot =

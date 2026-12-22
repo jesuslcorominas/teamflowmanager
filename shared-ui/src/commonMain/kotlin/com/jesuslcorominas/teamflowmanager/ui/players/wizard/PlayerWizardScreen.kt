@@ -99,13 +99,11 @@ fun PlayerWizardScreen(
                                     initialLastName = wizardViewModel.getLastName(),
                                     initialNumber = wizardViewModel.getNumber(),
                                     initialIsCaptain = wizardViewModel.getIsCaptain(),
-                                    initialImageUri = wizardViewModel.getImageUri(),
-                                    isImageUploadEnabled = PLAYER_PHOTO_ENABLED && wizardViewModel.isImageUploadEnabled,
                                     numberRuleError = numberError,
                                     isValidatingNumber = isValidatingNumber,
                                     onNumberEdited = { wizardViewModel.clearNumberError() },
-                                    onDataChanged = { firstName, lastName, number, isCaptain, imageUri ->
-                                        wizardViewModel.setPlayerData(firstName, lastName, number, isCaptain, imageUri)
+                                    onDataChanged = { firstName, lastName, number, isCaptain ->
+                                        wizardViewModel.setPlayerData(firstName, lastName, number, isCaptain)
                                     },
                                     onNext = { wizardViewModel.goToNextStep() },
                                     onCancel = { pendingChanges -> wizardViewModel.requestBack(onNavigateBack, pendingChanges) },

@@ -222,7 +222,6 @@ val iosModule =
                 validatePlayerNumberUseCase = get(),
                 analyticsTracker = get(),
                 crashReporter = get(),
-                featureFlags = get(),
             )
         }
         factory { params ->
@@ -334,13 +333,8 @@ private class IosTimeProvider : TimeProvider {
     override fun getOffset(): Long = 0L
 }
 
-/**
- * Flags fixed at build time. iOS has no Remote Config binding yet, and its player wizard shows the
- * photo read-only (there is no picker), so the upload flag is simply off.
- */
-private class StaticFeatureFlags : FeatureFlags {
-    override val isPlayerImageUploadEnabled: Boolean = false
-}
+/** Flags fixed at build time: iOS has no Remote Config binding yet. */
+private class StaticFeatureFlags : FeatureFlags
 
 private class NoOpAnalyticsTracker : AnalyticsTracker {
     override fun logEvent(
