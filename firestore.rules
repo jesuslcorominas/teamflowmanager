@@ -103,7 +103,10 @@ service cloud.firestore {
     match /teams/{teamId} {
       allow read: if isAuthenticated();
 
-      allow create: if isAuthenticated() && (
+      // A team is always created active: archiving it is an update, and only for a president.
+      allow create: if isAuthenticated() &&
+        request.resource.data.get('archived', false) == false &&
+        request.resource.data.get('archivedCoachId', null) == null && (
         request.resource.data.assignedCoachId == request.auth.uid || (
           'clubId' in request.resource.data &&
           request.resource.data.clubId != null &&

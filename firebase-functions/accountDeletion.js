@@ -162,6 +162,7 @@ async function deleteAccountCascade(uid) {
   const archivedTeams = await db.collection('teams').where('archivedCoachId', '==', uid).get();
   for (const teamDoc of archivedTeams.docs) {
     if (!teamsToDelete.includes(teamDoc.id)) {
+      await releaseTeam(db, teamDoc.id, uid, userEmail);
       await teamDoc.ref.update({ archivedCoachId: null });
     }
   }
