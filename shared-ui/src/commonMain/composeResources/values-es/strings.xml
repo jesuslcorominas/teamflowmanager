@@ -102,6 +102,8 @@
     <string name="first_name">Nombre</string>
     <string name="first_name_required">El nombre es obligatorio</string>
     <string name="last_name">Apellido (opcional)</string>
+    <string name="jersey_name">Nombre en la camiseta</string>
+    <string name="jersey_name_required">El nombre en la camiseta es obligatorio</string>
     <string name="number">Dorsal</string>
     <string name="number_required">El dorsal es obligatorio</string>
     <string name="number_out_of_range">El dorsal debe estar entre 1 y 99</string>

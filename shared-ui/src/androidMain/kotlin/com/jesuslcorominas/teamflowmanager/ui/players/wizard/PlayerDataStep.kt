@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
@@ -47,6 +49,8 @@ import teamflowmanager.shared_ui.generated.resources.cancel
 import teamflowmanager.shared_ui.generated.resources.first_name
 import teamflowmanager.shared_ui.generated.resources.first_name_required
 import teamflowmanager.shared_ui.generated.resources.is_captain
+import teamflowmanager.shared_ui.generated.resources.jersey_name
+import teamflowmanager.shared_ui.generated.resources.jersey_name_required
 import teamflowmanager.shared_ui.generated.resources.last_name
 import teamflowmanager.shared_ui.generated.resources.next
 import teamflowmanager.shared_ui.generated.resources.number
@@ -57,12 +61,13 @@ import teamflowmanager.shared_ui.generated.resources.player_data_step_title
 actual fun PlayerDataStep(
     initialFirstName: String,
     initialLastName: String,
+    initialJerseyName: String,
     initialNumber: String,
     initialIsCaptain: Boolean,
     numberRuleError: PlayerNumberError?,
     isValidatingNumber: Boolean,
     onNumberEdited: () -> Unit,
-    onDataChanged: (String, String, String, Boolean) -> Unit,
+    onDataChanged: (firstName: String, lastName: String, jerseyName: String, number: String, isCaptain: Boolean) -> Unit,
     onNext: () -> Unit,
     onCancel: (hasPendingChanges: Boolean) -> Unit,
     onPendingChangesChange: (Boolean) -> Unit,
@@ -72,13 +77,16 @@ actual fun PlayerDataStep(
 
     var firstName by remember(initialFirstName) { mutableStateOf(initialFirstName) }
     var lastName by remember(initialLastName) { mutableStateOf(initialLastName) }
+    var jerseyName by remember(initialJerseyName) { mutableStateOf(initialJerseyName) }
     var number by remember(initialNumber) { mutableStateOf(initialNumber) }
     var isCaptain by remember(initialIsCaptain) { mutableStateOf(initialIsCaptain) }
 
     var firstNameError by remember { mutableStateOf<String?>(null) }
+    var jerseyNameError by remember { mutableStateOf<String?>(null) }
     var numberError by remember { mutableStateOf<String?>(null) }
 
     val firstNameRequired = stringResource(Res.string.first_name_required)
+    val jerseyNameRequired = stringResource(Res.string.jersey_name_required)
     val numberRequired = stringResource(Res.string.number_required)
     // The range and duplicate rules are checked by the ViewModel; only "required" stays local.
     val numberRuleMessage = numberRuleError?.let { stringResource(it.message) }
@@ -87,13 +95,15 @@ actual fun PlayerDataStep(
     val validateAndNext = {
         firstName = firstName.trim()
         lastName = lastName.trim()
+        jerseyName = jerseyName.trim()
         number = number.trim()
 
         firstNameError = if (firstName.isBlank()) firstNameRequired else null
+        jerseyNameError = if (jerseyName.isBlank()) jerseyNameRequired else null
         numberError = if (number.isBlank()) numberRequired else null
 
-        if (firstNameError == null && numberError == null) {
-            onDataChanged(firstName, lastName, number, isCaptain)
+        if (firstNameError == null && jerseyNameError == null && numberError == null) {
+            onDataChanged(firstName, lastName, jerseyName, number, isCaptain)
             onNext()
         }
     }
@@ -103,10 +113,12 @@ actual fun PlayerDataStep(
         hasPendingPlayerDataChanges(
             firstName = firstName,
             lastName = lastName,
+            jerseyName = jerseyName,
             number = number,
             isCaptain = isCaptain,
             initialFirstName = initialFirstName,
             initialLastName = initialLastName,
+            initialJerseyName = initialJerseyName,
             initialNumber = initialNumber,
             initialIsCaptain = initialIsCaptain,
         )
@@ -116,105 +128,136 @@ actual fun PlayerDataStep(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(TFMSpacing.spacing03),
     ) {
-        Text(
-            text = stringResource(Res.string.player_data_step_title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-        )
+        // The fields scroll so they all stay reachable on small screens, with the buttons below.
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(TFMSpacing.spacing03),
+        ) {
+            Text(
+                text = stringResource(Res.string.player_data_step_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
 
-        Spacer(modifier = Modifier.height(TFMSpacing.spacing02))
+            Spacer(modifier = Modifier.height(TFMSpacing.spacing02))
 
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(120.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
+            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(120.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = null,
+                        modifier = Modifier.size(60.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(TFMSpacing.spacing02))
+
+            AppTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = firstName,
+                onValueChange = {
+                    firstName = it
+                    firstNameError = null
+                },
+                label = { Text(stringResource(Res.string.first_name)) },
+                isError = firstNameError != null,
+                supportingText =
+                    if (firstNameError != null) {
+                        { Text(firstNameError!!) }
+                    } else {
+                        null
+                    },
+                keyboardOptions =
+                    KeyboardOptions(
+                        imeAction = ImeAction.Next,
+                        capitalization = KeyboardCapitalization.Words,
+                    ),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+            )
+
+            AppTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = lastName,
+                onValueChange = {
+                    lastName = it
+                },
+                label = { Text(stringResource(Res.string.last_name)) },
+                keyboardOptions =
+                    KeyboardOptions(
+                        imeAction = ImeAction.Next,
+                        capitalization = KeyboardCapitalization.Words,
+                    ),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+            )
+
+            AppTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = jerseyName,
+                onValueChange = {
+                    jerseyName = it
+                    jerseyNameError = null
+                },
+                label = { Text(stringResource(Res.string.jersey_name)) },
+                isError = jerseyNameError != null,
+                supportingText =
+                    if (jerseyNameError != null) {
+                        { Text(jerseyNameError!!) }
+                    } else {
+                        null
+                    },
+                keyboardOptions =
+                    KeyboardOptions(
+                        imeAction = ImeAction.Next,
+                        capitalization = KeyboardCapitalization.Words,
+                    ),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+            )
+
+            AppTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = number,
+                onValueChange = {
+                        newValue ->
+                    if (isAcceptedPlayerNumberInput(newValue)) {
+                        number = newValue
+                        numberError = null
+                        onNumberEdited()
+                    }
+                },
+                label = { Text(stringResource(Res.string.number)) },
+                isError = shownNumberError != null,
+                supportingText =
+                    if (shownNumberError != null) {
+                        { Text(shownNumberError) }
+                    } else {
+                        null
+                    },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = TFMSpacing.spacing01),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(TFMSpacing.spacing01),
             ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = null,
-                    modifier = Modifier.size(60.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Checkbox(checked = isCaptain, onCheckedChange = { isCaptain = it })
+                Text(text = stringResource(Res.string.is_captain), style = MaterialTheme.typography.bodyMedium)
             }
         }
-
-        Spacer(modifier = Modifier.height(TFMSpacing.spacing02))
-
-        AppTextField(
-            modifier = Modifier.fillMaxWidth(),
-            value = firstName,
-            onValueChange = {
-                firstName = it
-                firstNameError = null
-            },
-            label = { Text(stringResource(Res.string.first_name)) },
-            isError = firstNameError != null,
-            supportingText =
-                if (firstNameError != null) {
-                    { Text(firstNameError!!) }
-                } else {
-                    null
-                },
-            keyboardOptions =
-                KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Words,
-                ),
-            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-        )
-
-        AppTextField(
-            modifier = Modifier.fillMaxWidth(),
-            value = lastName,
-            onValueChange = {
-                lastName = it
-            },
-            label = { Text(stringResource(Res.string.last_name)) },
-            keyboardOptions =
-                KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Words,
-                ),
-            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-        )
-
-        AppTextField(
-            modifier = Modifier.fillMaxWidth(),
-            value = number,
-            onValueChange = {
-                    newValue ->
-                if (isAcceptedPlayerNumberInput(newValue)) {
-                    number = newValue
-                    numberError = null
-                    onNumberEdited()
-                }
-            },
-            label = { Text(stringResource(Res.string.number)) },
-            isError = shownNumberError != null,
-            supportingText =
-                if (shownNumberError != null) {
-                    { Text(shownNumberError) }
-                } else {
-                    null
-                },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = TFMSpacing.spacing01),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TFMSpacing.spacing01),
-        ) {
-            Checkbox(checked = isCaptain, onCheckedChange = { isCaptain = it })
-            Text(text = stringResource(Res.string.is_captain), style = MaterialTheme.typography.bodyMedium)
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(

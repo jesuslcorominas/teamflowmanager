@@ -102,6 +102,8 @@
     <string name="first_name">First Name</string>
     <string name="first_name_required">First name is required</string>
     <string name="last_name">Last Name (optional)</string>
+    <string name="jersey_name">Shirt Name</string>
+    <string name="jersey_name_required">Shirt name is required</string>
     <string name="number">Number</string>
     <string name="number_required">Number is required</string>
     <string name="number_out_of_range">Number must be between 1 and 99</string>
