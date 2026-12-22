@@ -20,6 +20,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.SynchronizeTimeUseCase
 import com.jesuslcorominas.teamflowmanager.ui.test.ComposeUiTestBase
 import com.jesuslcorominas.teamflowmanager.viewmodel.SplashViewModel
 import com.jesuslcorominas.teamflowmanager.viewmodel.utils.createAppCoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
@@ -61,15 +62,23 @@ class SplashScreenNavigationTest : ComposeUiTestBase() {
         }
 
     @Test
-    fun `it navigates only once`() =
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `it navigates only once even if the destination is worked out again`() =
         runComposeUiTest {
-            setSplashScreen()
-
+            val viewModel = setSplashScreen()
             currentUser.tryEmit(null)
             advance(SPLASH_INTRO_MILLIS + 200L)
+            assertEquals(1, navigations)
+
+            // Without the replayed user the state really goes back to Loading before settling again.
+            currentUser.resetReplayCache()
+            viewModel.refresh()
+            advance(100)
+            assertEquals(SplashViewModel.UiState.Loading, viewModel.uiState.value)
             currentUser.tryEmit(null)
             advance(5000)
 
+            assertEquals(SplashViewModel.UiState.NotAuthenticated, viewModel.uiState.value)
             assertEquals(1, navigations)
         }
 
@@ -84,7 +93,7 @@ class SplashScreenNavigationTest : ComposeUiTestBase() {
             assertEquals(1, navigations)
         }
 
-    private fun ComposeUiTest.setSplashScreen() {
+    private fun ComposeUiTest.setSplashScreen(): SplashViewModel {
         mainClock.autoAdvance = false
         val viewModel =
             SplashViewModel(
@@ -110,6 +119,7 @@ class SplashScreenNavigationTest : ComposeUiTestBase() {
                 )
             }
         }
+        return viewModel
     }
 
     /** Lets the ViewModel, which does not run on the test clock, catch up before and after moving it. */
