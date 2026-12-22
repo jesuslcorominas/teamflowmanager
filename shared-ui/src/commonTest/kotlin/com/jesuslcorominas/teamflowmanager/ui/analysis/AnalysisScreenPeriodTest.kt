@@ -5,11 +5,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
 import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
 import com.jesuslcorominas.teamflowmanager.domain.model.ExportData
+import com.jesuslcorominas.teamflowmanager.domain.model.MatchResultsSummary
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerGoalStats
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerTimeStats
@@ -17,6 +19,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.Position
 import com.jesuslcorominas.teamflowmanager.domain.model.Team
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ExportToPdfUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetExportDataUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchResultsSummaryUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerGoalStatsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerTimeStatsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetTeamUseCase
@@ -37,8 +40,13 @@ import teamflowmanager.shared_ui.generated.resources.analysis_no_data
 import teamflowmanager.shared_ui.generated.resources.analysis_no_data_in_period
 import teamflowmanager.shared_ui.generated.resources.analysis_no_goals_data
 import teamflowmanager.shared_ui.generated.resources.analysis_no_goals_in_period
+import teamflowmanager.shared_ui.generated.resources.analysis_no_results_data
+import teamflowmanager.shared_ui.generated.resources.analysis_no_results_in_period
 import teamflowmanager.shared_ui.generated.resources.analysis_period_all
 import teamflowmanager.shared_ui.generated.resources.analysis_period_last_month
+import teamflowmanager.shared_ui.generated.resources.analysis_results_error
+import teamflowmanager.shared_ui.generated.resources.analysis_results_tab
+import teamflowmanager.shared_ui.generated.resources.president_team_stats_wins
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
@@ -91,17 +99,56 @@ class AnalysisScreenPeriodTest : ComposeUiTestBase() {
             onNodeWithText(label("lastMonth")).assertIsDisplayed()
         }
 
+    @Test
+    fun `the results tab follows the period and keeps the filter usable`() =
+        runComposeUiTest {
+            setAnalysisScreen(players = listOf(PLAYER))
+
+            onNodeWithText(label("resultsTab")).performScrollTo().performClick()
+            onNodeWithText(label("wins")).assertIsDisplayed()
+
+            onNodeWithText(label("lastMonth")).performClick()
+            onNodeWithText(label("noResultsInPeriod")).assertIsDisplayed()
+
+            onNodeWithText(label("all")).performClick()
+            onNodeWithText(label("wins")).assertIsDisplayed()
+        }
+
+    @Test
+    fun `a team without finished matches keeps the general message`() =
+        runComposeUiTest {
+            setAnalysisScreen(players = listOf(PLAYER), results = Results { flowOf(MatchResultsSummary()) })
+
+            onNodeWithText(label("resultsTab")).performScrollTo().performClick()
+            onNodeWithText(label("noResults")).assertIsDisplayed()
+        }
+
+    @Test
+    fun `a failure in the results is only shown in their tab`() =
+        runComposeUiTest {
+            setAnalysisScreen(players = listOf(PLAYER), results = Results { flow { error("matches unavailable") } })
+            onNodeWithText(PLAYER.displayName).assertIsDisplayed()
+
+            onNodeWithText(label("goalsTab")).performClick()
+            onNodeWithText(PLAYER.displayName).assertIsDisplayed()
+
+            onNodeWithText(label("resultsTab")).performScrollTo().performClick()
+            onNodeWithText(label("resultsError")).assertIsDisplayed()
+        }
+
     private fun label(key: String) = labels.getValue(key)
 
     /** Null [players] keep the screen loading. */
     private fun ComposeUiTest.setAnalysisScreen(
         players: List<Player>?,
         periodsFail: Boolean = false,
+        results: GetMatchResultsSummaryUseCase = ResultsOutsideAnyPeriod,
     ) {
         val viewModel =
             AnalysisViewModel(
                 getPlayerTimeStats = if (periodsFail) FailingPeriods(TimesOutsideAnyPeriod(players)) else TimesOutsideAnyPeriod(players),
                 getPlayerGoalStats = GoalsOutsideAnyPeriod(players),
+                getMatchResultsSummary = results,
                 getExportData = NoExportData,
                 getTeam = NoTeam,
                 exportToPdf = NoPdf,
@@ -120,6 +167,11 @@ class AnalysisScreenPeriodTest : ComposeUiTestBase() {
                 labels["noGoals"] = stringResource(Res.string.analysis_no_goals_data)
                 labels["noTimesInPeriod"] = stringResource(Res.string.analysis_no_data_in_period)
                 labels["noGoalsInPeriod"] = stringResource(Res.string.analysis_no_goals_in_period)
+                labels["resultsTab"] = stringResource(Res.string.analysis_results_tab)
+                labels["wins"] = stringResource(Res.string.president_team_stats_wins)
+                labels["noResults"] = stringResource(Res.string.analysis_no_results_data)
+                labels["noResultsInPeriod"] = stringResource(Res.string.analysis_no_results_in_period)
+                labels["resultsError"] = stringResource(Res.string.analysis_results_error)
                 AnalysisScreen(viewModel = viewModel)
             }
         }
@@ -138,6 +190,10 @@ class AnalysisScreenPeriodTest : ComposeUiTestBase() {
     private class GoalsOutsideAnyPeriod(private val players: List<Player>?) : GetPlayerGoalStatsUseCase {
         override fun invoke(range: DateRange): Flow<List<PlayerGoalStats>> =
             players?.let { flowOf(it.map { player -> PlayerGoalStats(player, if (range.isUnbounded) 2 else 0, 1) }) } ?: emptyFlow()
+    }
+
+    private class Results(private val results: (DateRange) -> Flow<MatchResultsSummary>) : GetMatchResultsSummaryUseCase {
+        override fun invoke(range: DateRange): Flow<MatchResultsSummary> = results(range)
     }
 
     private object NoExportData : GetExportDataUseCase {
@@ -204,6 +260,8 @@ class AnalysisScreenPeriodTest : ComposeUiTestBase() {
     }
 
     private companion object {
+        val ResultsOutsideAnyPeriod =
+            Results { range -> flowOf(if (range.isUnbounded) MatchResultsSummary(wins = 3, draws = 1, losses = 2) else MatchResultsSummary()) }
         val PLAYER =
             Player(
                 id = "1",

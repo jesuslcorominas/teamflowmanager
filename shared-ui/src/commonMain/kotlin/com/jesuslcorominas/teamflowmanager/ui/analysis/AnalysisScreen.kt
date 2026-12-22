@@ -23,7 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +49,7 @@ import com.jesuslcorominas.teamflowmanager.viewmodel.AnalysisTab
 import com.jesuslcorominas.teamflowmanager.viewmodel.AnalysisUiState
 import com.jesuslcorominas.teamflowmanager.viewmodel.AnalysisViewModel
 import com.jesuslcorominas.teamflowmanager.viewmodel.ExportState
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import teamflowmanager.shared_ui.generated.resources.Res
@@ -59,11 +60,11 @@ import teamflowmanager.shared_ui.generated.resources.analysis_no_data
 import teamflowmanager.shared_ui.generated.resources.analysis_no_data_in_period
 import teamflowmanager.shared_ui.generated.resources.analysis_no_goals_data
 import teamflowmanager.shared_ui.generated.resources.analysis_no_goals_in_period
+import teamflowmanager.shared_ui.generated.resources.analysis_results_tab
 import teamflowmanager.shared_ui.generated.resources.analysis_times_tab
 import teamflowmanager.shared_ui.generated.resources.export_button_description
 import teamflowmanager.shared_ui.generated.resources.player_time_title
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalysisScreen(
     onShareFile: (String) -> Unit = {},
@@ -86,31 +87,7 @@ fun AnalysisScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            SecondaryTabRow(
-                modifier = Modifier.fillMaxWidth(),
-                selectedTabIndex = selectedTab.ordinal,
-            ) {
-                Tab(
-                    selected = selectedTab == AnalysisTab.TIMES,
-                    onClick = { viewModel.selectTab(AnalysisTab.TIMES) },
-                    text = {
-                        Text(
-                            text = stringResource(Res.string.analysis_times_tab),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    },
-                )
-                Tab(
-                    selected = selectedTab == AnalysisTab.GOALS,
-                    onClick = { viewModel.selectTab(AnalysisTab.GOALS) },
-                    text = {
-                        Text(
-                            text = stringResource(Res.string.analysis_goals_tab),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    },
-                )
-            }
+            AnalysisTabs(selectedTab = selectedTab, onTabSelected = viewModel::selectTab)
 
             AnalysisPeriodFilter(
                 selection = periodSelection,
@@ -156,6 +133,8 @@ fun AnalysisScreen(
                                     )
                                 }
                             }
+
+                            AnalysisTab.RESULTS -> MatchResultsSummaryContent(state.matchResults)
                         }
                     }
                 }
@@ -179,6 +158,44 @@ fun AnalysisScreen(
         }
     }
 }
+
+/** Scrollable so that the labels are never cut or split on narrow phones or with large text. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AnalysisTabs(
+    selectedTab: AnalysisTab,
+    onTabSelected: (AnalysisTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SecondaryScrollableTabRow(
+        modifier = modifier.fillMaxWidth(),
+        selectedTabIndex = selectedTab.ordinal,
+        edgePadding = 0.dp,
+    ) {
+        AnalysisTab.entries.forEach { tab ->
+            Tab(
+                selected = selectedTab == tab,
+                onClick = { onTabSelected(tab) },
+                text = {
+                    Text(
+                        text = stringResource(tab.label),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                },
+            )
+        }
+    }
+}
+
+private val AnalysisTab.label: StringResource
+    get() =
+        when (this) {
+            AnalysisTab.TIMES -> Res.string.analysis_times_tab
+            AnalysisTab.GOALS -> Res.string.analysis_goals_tab
+            AnalysisTab.RESULTS -> Res.string.analysis_results_tab
+        }
 
 @Composable
 private fun PlayerTimeChart(

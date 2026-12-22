@@ -35,6 +35,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.GetDefaultCaptainUseCa
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetExportDataUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchByIdUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchReportDataUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchResultsSummaryUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchSubstitutionsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchSummaryUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchTimelineUseCase
@@ -140,6 +141,7 @@ import com.jesuslcorominas.teamflowmanager.usecase.GetDefaultCaptainUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.GetExportDataUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.GetMatchByIdUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.GetMatchReportDataUseCaseImpl
+import com.jesuslcorominas.teamflowmanager.usecase.GetMatchResultsSummaryUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.GetMatchSubstitutionsUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.GetMatchSummaryUseCaseImpl
 import com.jesuslcorominas.teamflowmanager.usecase.GetMatchTimelineUseCaseImpl
@@ -274,6 +276,7 @@ internal val useCaseInternalModule =
         singleOf(::GetAllPlayerTimesUseCaseImpl) bind GetAllPlayerTimesUseCase::class
         singleOf(::GetPlayerTimeStatsUseCaseImpl) bind GetPlayerTimeStatsUseCase::class
         singleOf(::GetPlayerGoalStatsUseCaseImpl) bind GetPlayerGoalStatsUseCase::class
+        singleOf(::GetMatchResultsSummaryUseCaseImpl) bind GetMatchResultsSummaryUseCase::class
         singleOf(::GetExportDataUseCaseImpl) bind GetExportDataUseCase::class
         singleOf(::PausePlayerTimerForMatchPauseUseCaseImpl) bind PausePlayerTimerForMatchPauseUseCase::class
         singleOf(::StartPlayerTimersBatchUseCaseImpl) bind StartPlayerTimersBatchUseCase::class

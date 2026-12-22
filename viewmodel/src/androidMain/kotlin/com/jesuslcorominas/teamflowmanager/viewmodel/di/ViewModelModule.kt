@@ -210,6 +210,7 @@ val viewModelModule =
             AnalysisViewModel(
                 getPlayerTimeStats = get(),
                 getPlayerGoalStats = get(),
+                getMatchResultsSummary = get(),
                 getExportData = get(),
                 getTeam = get(),
                 exportToPdf = get(),
