@@ -45,7 +45,8 @@ import teamflowmanager.shared_ui.generated.resources.ic_logo_arrow_red
 import teamflowmanager.shared_ui.generated.resources.ic_logo_ball
 import teamflowmanager.shared_ui.generated.resources.ic_logo_circle
 
-private val LogoSize = 144.dp
+// The circle takes up 144 dp of it; the rest is the margin of the ic_logo_* drawables.
+private val LogoSize = 150.dp
 private val WordmarkRise = 8.dp
 
 // Where each arrow's tail starts, clockwise from three o'clock, and the wedge that uncovers it whole.
@@ -57,10 +58,16 @@ private const val ARROW_SWEEP = 140f
  * The app icon coming to life: the circle pops in, the ball spins as if just kicked until friction
  * stops it, and the arrows are traced around it. After that intro the arrows orbit the ball until
  * the splash is left.
+ *
+ * @param onIntroFinished called once, at the end of the intro. With the system animations turned off
+ * that is right away.
  */
 @Composable
-internal fun AnimatedSplashLogo(modifier: Modifier = Modifier) {
-    val frame by rememberSplashFrame()
+internal fun AnimatedSplashLogo(
+    modifier: Modifier = Modifier,
+    onIntroFinished: () -> Unit = {},
+) {
+    val frame by rememberSplashFrame(onIntroFinished)
     // Apart from the frame, which keeps changing in the orbit: once traced, the arrows are not redrawn.
     val greenArrowTrace by remember { derivedStateOf { frame.greenArrowTrace } }
     val redArrowTrace by remember { derivedStateOf { frame.redArrowTrace } }
@@ -140,7 +147,11 @@ private fun LogoLayer(
  * @param orbitMillis the clock that takes over when the intro ends.
  */
 @Composable
-internal fun rememberSplashFrame(orbitMillis: @Composable () -> State<Float> = { rememberOrbitMillis() }): State<SplashFrame> {
+internal fun rememberSplashFrame(
+    onIntroFinished: () -> Unit = {},
+    orbitMillis: @Composable () -> State<Float> = { rememberOrbitMillis() },
+): State<SplashFrame> {
+    val currentOnIntroFinished by rememberUpdatedState(onIntroFinished)
     val introMillis = remember { Animatable(0f) }
     var introFinished by remember { mutableStateOf(false) }
 
@@ -150,6 +161,7 @@ internal fun rememberSplashFrame(orbitMillis: @Composable () -> State<Float> = {
             animationSpec = tween(durationMillis = SPLASH_INTRO_MILLIS, easing = LinearEasing),
         )
         introFinished = true
+        currentOnIntroFinished()
     }
 
     val orbitClock by rememberUpdatedState(if (introFinished) orbitMillis() else null)

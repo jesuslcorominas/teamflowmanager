@@ -2,17 +2,18 @@
   The app icon's red arrow, on its own so the splash can trace it after the green one.
 
   Paths copied verbatim from ic_launcher.xml. The four ic_logo_* layers share the same frame, a
-  square as wide as the circle and centred on its centre (297.64, 298.92), so they line up when
-  stacked and each one turns on the logo's axis.
+  square centred on the circle's centre (297.64, 298.92), so they line up when stacked and each one
+  turns on the logo's axis. It leaves a margin of 10 around the circle: flush with the frame, the
+  circle's edge would be cut flat.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="144dp"
-    android:height="144dp"
-    android:viewportWidth="550.06"
-    android:viewportHeight="550.06">
+    android:width="150dp"
+    android:height="150dp"
+    android:viewportWidth="570.06"
+    android:viewportHeight="570.06">
     <group
-        android:translateX="-22.61"
-        android:translateY="-23.89">
+        android:translateX="-12.61"
+        android:translateY="-13.89">
         <path
             android:fillColor="#960615"
             android:fillType="evenOdd"
