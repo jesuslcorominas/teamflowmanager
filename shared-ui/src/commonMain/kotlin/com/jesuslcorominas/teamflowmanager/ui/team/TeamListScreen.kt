@@ -115,7 +115,7 @@ fun TeamListScreen(
     val assignCoachError by viewModel.assignCoachError.collectAsState()
     val matchStatusByTeam by viewModel.matchStatusByTeam.collectAsState()
     val assignedCoachIds by viewModel.assignedCoachIds.collectAsState()
-    val archivingTeamId by viewModel.archivingTeamId.collectAsState()
+    val archivingTeamIds by viewModel.archivingTeamIds.collectAsState()
     val archiveFailed by viewModel.archiveFailed.collectAsState()
     val searchState = LocalSearchState.current
 
@@ -182,7 +182,7 @@ fun TeamListScreen(
                             onUnarchive = { team -> viewModel.unarchiveTeam(team) },
                             coachEmailMap = coachEmailMap,
                             assigningCoachToTeamId = assigningCoachToTeamId,
-                            archivingTeamId = archivingTeamId,
+                            archivingTeamIds = archivingTeamIds,
                             isPresident = isPresident,
                             matchStatusByTeam = matchStatusByTeam,
                         )
@@ -346,7 +346,7 @@ private fun TeamsListContent(
     onUnarchive: (Team) -> Unit,
     coachEmailMap: Map<String, String>,
     assigningCoachToTeamId: String?,
-    archivingTeamId: String?,
+    archivingTeamIds: Set<String>,
     isPresident: Boolean,
     matchStatusByTeam: Map<String, TeamMatchInfo>,
 ) {
@@ -372,7 +372,7 @@ private fun TeamsListContent(
                 onUnarchive = { onUnarchive(team) },
                 coachEmail = team.coachId?.let { coachEmailMap[it] },
                 isAssigning = team.id == assigningCoachToTeamId,
-                isArchiving = team.id == archivingTeamId,
+                isArchiving = team.id in archivingTeamIds,
                 isPresident = isPresident,
                 matchInfo = matchStatusByTeam[team.id],
             )

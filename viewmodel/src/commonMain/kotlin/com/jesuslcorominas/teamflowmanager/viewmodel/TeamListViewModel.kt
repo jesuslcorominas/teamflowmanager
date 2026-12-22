@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -84,8 +85,8 @@ class TeamListViewModel(
     private val _assignCoachError = MutableStateFlow<String?>(null)
     val assignCoachError: StateFlow<String?> = _assignCoachError.asStateFlow()
 
-    private val _archivingTeamId = MutableStateFlow<String?>(null)
-    val archivingTeamId: StateFlow<String?> = _archivingTeamId.asStateFlow()
+    private val _archivingTeamIds = MutableStateFlow<Set<String>>(emptySet())
+    val archivingTeamIds: StateFlow<Set<String>> = _archivingTeamIds.asStateFlow()
 
     private val _archiveFailed = MutableStateFlow(false)
     val archiveFailed: StateFlow<Boolean> = _archiveFailed.asStateFlow()
@@ -320,10 +321,10 @@ class TeamListViewModel(
         team: Team,
         change: suspend (teamId: String) -> Unit,
     ) {
-        if (_archivingTeamId.value == team.id) return
+        if (team.id in _archivingTeamIds.value) return
 
+        _archivingTeamIds.update { it + team.id }
         viewModelScope.launch {
-            _archivingTeamId.value = team.id
             try {
                 change(team.id)
             } catch (e: CancellationException) {
@@ -331,7 +332,7 @@ class TeamListViewModel(
             } catch (e: Exception) {
                 _archiveFailed.value = true
             } finally {
-                _archivingTeamId.value = null
+                _archivingTeamIds.update { it - team.id }
             }
         }
     }

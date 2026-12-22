@@ -24,6 +24,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -721,9 +722,25 @@ class TeamListViewModelTest {
 
         coVerify(exactly = 1) { archiveTeamUseCase.invoke("coached") }
         coVerify(exactly = 1) { unarchiveTeamUseCase.invoke("archived") }
-        assertNull(viewModel.archivingTeamId.value)
+        assertTrue(viewModel.archivingTeamIds.value.isEmpty())
         assertFalse(viewModel.archiveFailed.value)
     }
+
+    @Test
+    fun `a repeated tap is ignored while that team is being archived, even with another one in flight`() =
+        runTest(testDispatcher) {
+            coEvery { archiveTeamUseCase.invoke(any()) } coAnswers { awaitCancellation() }
+            val viewModel = createViewModelWithTeams()
+
+            viewModel.archiveTeam(coached)
+            viewModel.archiveTeam(uncoached)
+            viewModel.archiveTeam(coached)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { archiveTeamUseCase.invoke("coached") }
+            coVerify(exactly = 1) { archiveTeamUseCase.invoke("uncoached") }
+            assertEquals(setOf("coached", "uncoached"), viewModel.archivingTeamIds.value)
+        }
 
     @Test
     fun `a failure is reported and leaves the list as it was`() = runTest(testDispatcher) {
@@ -734,7 +751,7 @@ class TeamListViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.archiveFailed.value)
-        assertNull(viewModel.archivingTeamId.value)
+        assertTrue(viewModel.archivingTeamIds.value.isEmpty())
         assertEquals(listOf(coached, uncoached), viewModel.shownTeams())
 
         viewModel.onArchiveErrorShown()
