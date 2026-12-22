@@ -7,10 +7,12 @@ import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
 import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
+import com.jesuslcorominas.teamflowmanager.domain.model.MatchResultsSummary
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerGoalStats
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerTimeStats
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ExportToPdfUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetExportDataUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchResultsSummaryUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerGoalStatsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerTimeStatsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetTeamUseCase
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -31,6 +34,7 @@ import kotlinx.datetime.TimeZone
 class AnalysisViewModel(
     private val getPlayerTimeStats: GetPlayerTimeStatsUseCase,
     private val getPlayerGoalStats: GetPlayerGoalStatsUseCase,
+    private val getMatchResultsSummary: GetMatchResultsSummaryUseCase,
     private val getExportData: GetExportDataUseCase,
     private val getTeam: GetTeamUseCase,
     private val exportToPdf: ExportToPdfUseCase,
@@ -125,10 +129,15 @@ class AnalysisViewModel(
     }
 
     private fun statsState(dateRange: DateRange): Flow<AnalysisUiState> =
-        combine(getPlayerTimeStats(dateRange), getPlayerGoalStats(dateRange)) { timeStats, goalStats ->
+        combine(
+            getPlayerTimeStats(dateRange),
+            getPlayerGoalStats(dateRange),
+            matchResultsState(dateRange),
+        ) { timeStats, goalStats, matchResults ->
             AnalysisUiState.Success(
                 playerTimeStats = timeStats,
                 playerGoalStats = goalStats,
+                matchResults = matchResults,
                 hasNoTimesInPeriod = !dateRange.isUnbounded && timeStats.all { it.totalTimeMinutes == 0.0 },
                 hasNoGoalsInPeriod = !dateRange.isUnbounded && goalStats.all { it.totalGoals == 0 },
             )
@@ -138,6 +147,21 @@ class AnalysisViewModel(
             crashReporter.recordException(e)
             emit(AnalysisUiState.Error)
         }
+
+    /** Starts as loading and handles its own errors, so the matches never hold back the times and goals. */
+    private fun matchResultsState(dateRange: DateRange): Flow<MatchResultsState> =
+        getMatchResultsSummary(dateRange)
+            .map<MatchResultsSummary, MatchResultsState> { summary ->
+                MatchResultsState.Ready(
+                    summary = summary,
+                    hasNoMatchesInPeriod = !dateRange.isUnbounded && summary.played == 0,
+                )
+            }.onStart {
+                emit(MatchResultsState.Loading)
+            }.catch { e ->
+                crashReporter.recordException(e)
+                emit(MatchResultsState.Error)
+            }
 }
 
 data class AnalysisPeriodSelection(
@@ -148,6 +172,7 @@ data class AnalysisPeriodSelection(
 enum class AnalysisTab {
     TIMES,
     GOALS,
+    RESULTS,
 }
 
 sealed interface AnalysisUiState {
@@ -158,9 +183,21 @@ sealed interface AnalysisUiState {
     data class Success(
         val playerTimeStats: List<PlayerTimeStats>,
         val playerGoalStats: List<PlayerGoalStats>,
+        val matchResults: MatchResultsState = MatchResultsState.Loading,
         val hasNoTimesInPeriod: Boolean = false,
         val hasNoGoalsInPeriod: Boolean = false,
     ) : AnalysisUiState
+}
+
+sealed interface MatchResultsState {
+    data object Loading : MatchResultsState
+
+    data object Error : MatchResultsState
+
+    data class Ready(
+        val summary: MatchResultsSummary,
+        val hasNoMatchesInPeriod: Boolean = false,
+    ) : MatchResultsState
 }
 
 sealed interface ExportState {

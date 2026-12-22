@@ -326,6 +326,10 @@
     <string name="analysis_no_data_in_period">No playing time in this period</string>
     <string name="analysis_no_goals_in_period">No goals in this period</string>
     <string name="analysis_error">The statistics could not be loaded. Choose another period.</string>
+    <string name="analysis_results_tab">RESULTS</string>
+    <string name="analysis_no_results_data">No finished matches yet</string>
+    <string name="analysis_no_results_in_period">No finished matches in this period</string>
+    <string name="analysis_results_error">The results could not be loaded. Choose another period.</string>
     <string name="analysis_period_all">All</string>
     <string name="analysis_period_last_month">Last month</string>
     <string name="analysis_period_last_three_months">Last 3 months</string>

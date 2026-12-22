@@ -333,6 +333,10 @@
     <string name="analysis_no_data_in_period">No hay tiempo de juego en este periodo</string>
     <string name="analysis_no_goals_in_period">No hay goles en este periodo</string>
     <string name="analysis_error">No se han podido cargar las estadísticas. Elige otro periodo.</string>
+    <string name="analysis_results_tab">RESULTADOS</string>
+    <string name="analysis_no_results_data">Todavía no hay partidos finalizados</string>
+    <string name="analysis_no_results_in_period">No hay partidos finalizados en este periodo</string>
+    <string name="analysis_results_error">No se han podido cargar los resultados. Elige otro periodo.</string>
     <string name="analysis_period_all">Todo</string>
     <string name="analysis_period_last_month">Último mes</string>
     <string name="analysis_period_last_three_months">Últimos 3 meses</string>

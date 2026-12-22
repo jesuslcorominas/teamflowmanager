@@ -4,6 +4,7 @@ import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
 import com.jesuslcorominas.teamflowmanager.domain.model.DateRange
 import com.jesuslcorominas.teamflowmanager.domain.model.ExportData
+import com.jesuslcorominas.teamflowmanager.domain.model.MatchResultsSummary
 import com.jesuslcorominas.teamflowmanager.domain.model.Player
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerGoalStats
 import com.jesuslcorominas.teamflowmanager.domain.model.PlayerTimeStats
@@ -12,6 +13,7 @@ import com.jesuslcorominas.teamflowmanager.domain.model.Team
 import com.jesuslcorominas.teamflowmanager.domain.model.TeamType
 import com.jesuslcorominas.teamflowmanager.domain.usecase.ExportToPdfUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetExportDataUseCase
+import com.jesuslcorominas.teamflowmanager.domain.usecase.GetMatchResultsSummaryUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerGoalStatsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetPlayerTimeStatsUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetTeamUseCase
@@ -44,6 +46,7 @@ class AnalysisViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var getPlayerTimeStatsUseCase: GetPlayerTimeStatsUseCase
     private lateinit var getPlayerGoalStatsUseCase: GetPlayerGoalStatsUseCase
+    private lateinit var getMatchResultsSummaryUseCase: GetMatchResultsSummaryUseCase
     private lateinit var getExportDataUseCase: GetExportDataUseCase
     private lateinit var getTeamUseCase: GetTeamUseCase
     private lateinit var exportToPdfUseCase: ExportToPdfUseCase
@@ -56,6 +59,8 @@ class AnalysisViewModelTest {
         Dispatchers.setMain(testDispatcher)
         getPlayerTimeStatsUseCase = mockk()
         getPlayerGoalStatsUseCase = mockk()
+        getMatchResultsSummaryUseCase = mockk()
+        every { getMatchResultsSummaryUseCase.invoke(any()) } returns flowOf(MatchResultsSummary())
         getExportDataUseCase = mockk()
         getTeamUseCase = mockk()
         exportToPdfUseCase = mockk()
@@ -73,6 +78,7 @@ class AnalysisViewModelTest {
     private fun createViewModel() = AnalysisViewModel(
         getPlayerTimeStats = getPlayerTimeStatsUseCase,
         getPlayerGoalStats = getPlayerGoalStatsUseCase,
+        getMatchResultsSummary = getMatchResultsSummaryUseCase,
         getExportData = getExportDataUseCase,
         getTeam = getTeamUseCase,
         exportToPdf = exportToPdfUseCase,
@@ -262,6 +268,17 @@ class AnalysisViewModelTest {
     }
 
     @Test
+    fun `the results tab goes after the existing ones and times is the initial tab`() {
+        every { getPlayerTimeStatsUseCase.invoke() } returns flowOf(emptyList())
+        every { getPlayerGoalStatsUseCase.invoke() } returns flowOf(emptyList())
+
+        val viewModel = createViewModel()
+
+        assertEquals(listOf(AnalysisTab.TIMES, AnalysisTab.GOALS, AnalysisTab.RESULTS), AnalysisTab.entries.toList())
+        assertEquals(AnalysisTab.TIMES, viewModel.selectedTab.value)
+    }
+
+    @Test
     fun `the initial period covers everything`() {
         every { getPlayerTimeStatsUseCase.invoke() } returns flowOf(emptyList())
         every { getPlayerGoalStatsUseCase.invoke() } returns flowOf(emptyList())
@@ -330,7 +347,8 @@ class AnalysisViewModelTest {
         advanceUntilIdle()
 
         // Then
-        assertEquals(AnalysisUiState.Success(times, goals), viewModel.uiState.value)
+        val matchResults = MatchResultsState.Ready(MatchResultsSummary(), hasNoMatchesInPeriod = true)
+        assertEquals(AnalysisUiState.Success(times, goals, matchResults), viewModel.uiState.value)
     }
 
     @Test
@@ -414,6 +432,94 @@ class AnalysisViewModelTest {
         // Then
         assertEquals(ExportState.Ready("file://report.pdf"), viewModel.exportState.value)
         verify(exactly = 1) { getExportDataUseCase.invoke(LAST_MONTH) }
+    }
+
+    @Test
+    fun `times and goals are shown while the results are still loading`() = runTest(testDispatcher) {
+        // Given
+        givenStats(DateRange.ALL, minutes = 90.0, goals = 4)
+        every { getMatchResultsSummaryUseCase.invoke(DateRange.ALL) } returns MutableSharedFlow()
+
+        // When
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // Then
+        val state = viewModel.uiState.value as AnalysisUiState.Success
+        assertEquals(90.0, state.playerTimeStats.single().totalTimeMinutes, 0.0)
+        assertEquals(4, state.playerGoalStats.single().totalGoals)
+        assertEquals(MatchResultsState.Loading, state.matchResults)
+    }
+
+    @Test
+    fun `a failure in the results leaves times and goals available and another period recovers`() =
+        runTest(testDispatcher) {
+            // Given
+            val failure = IllegalStateException("matches unavailable")
+            val summary = MatchResultsSummary(wins = 1)
+            givenStats(DateRange.ALL, minutes = 90.0, goals = 4)
+            givenStats(LAST_MONTH, minutes = 30.0, goals = 1)
+            every { getMatchResultsSummaryUseCase.invoke(DateRange.ALL) } returns flow { throw failure }
+            every { getMatchResultsSummaryUseCase.invoke(LAST_MONTH) } returns flowOf(summary)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            val failedState = viewModel.uiState.value as AnalysisUiState.Success
+
+            // When
+            viewModel.selectPeriod(AnalysisPeriod.LastMonth)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(90.0, failedState.playerTimeStats.single().totalTimeMinutes, 0.0)
+            assertEquals(4, failedState.playerGoalStats.single().totalGoals)
+            assertEquals(MatchResultsState.Error, failedState.matchResults)
+            verify { crashReporter.recordException(match { it.message == failure.message }) }
+            val recovered = viewModel.uiState.value as AnalysisUiState.Success
+            assertEquals(MatchResultsState.Ready(summary), recovered.matchResults)
+        }
+
+    @Test
+    fun `the results follow the selected period and survive a tab change`() = runTest(testDispatcher) {
+        // Given
+        val season = MatchResultsSummary(wins = 5, draws = 2, losses = 3)
+        val lastMonth = MatchResultsSummary(wins = 1, losses = 1)
+        givenStats(DateRange.ALL, minutes = 90.0, goals = 4)
+        givenStats(LAST_MONTH, minutes = 30.0, goals = 1)
+        every { getMatchResultsSummaryUseCase.invoke(DateRange.ALL) } returns flowOf(season)
+        every { getMatchResultsSummaryUseCase.invoke(LAST_MONTH) } returns flowOf(lastMonth)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val unfiltered = viewModel.uiState.value as AnalysisUiState.Success
+
+        // When
+        viewModel.selectPeriod(AnalysisPeriod.LastMonth)
+        viewModel.selectTab(AnalysisTab.RESULTS)
+        advanceUntilIdle()
+
+        // Then
+        assertEquals(MatchResultsState.Ready(season), unfiltered.matchResults)
+        val filtered = viewModel.uiState.value as AnalysisUiState.Success
+        assertEquals(MatchResultsState.Ready(lastMonth), filtered.matchResults)
+        assertEquals(LAST_MONTH, viewModel.periodSelection.value.dateRange)
+    }
+
+    @Test
+    fun `no finished matches is only an empty period when a range is selected`() = runTest(testDispatcher) {
+        // Given
+        givenStats(DateRange.ALL, minutes = 90.0, goals = 4)
+        givenStats(LAST_MONTH, minutes = 30.0, goals = 1)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val unfiltered = viewModel.uiState.value as AnalysisUiState.Success
+
+        // When
+        viewModel.selectPeriod(AnalysisPeriod.LastMonth)
+        advanceUntilIdle()
+
+        // Then
+        assertEquals(MatchResultsState.Ready(MatchResultsSummary()), unfiltered.matchResults)
+        val filtered = viewModel.uiState.value as AnalysisUiState.Success
+        assertEquals(MatchResultsState.Ready(MatchResultsSummary(), hasNoMatchesInPeriod = true), filtered.matchResults)
     }
 
     private fun givenStats(
