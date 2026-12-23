@@ -11,8 +11,8 @@
 
 const { resolveNotificationText } = require('./notificationTemplates');
 
-// Same role name and bearer handling as accountDeletion.js; kept local so this
-// module stays free of Firebase imports and testable on its own.
+// Same role name and bearer handling as accountDeletion.js and joinClubCore.js;
+// kept local so this module stays free of Firebase imports and testable on its own.
 const PRESIDENT_ROLE = 'Presidente';
 
 const MATCH_EVENT_TYPES = ['MATCH_START', 'MATCH_END', 'GOAL'];
