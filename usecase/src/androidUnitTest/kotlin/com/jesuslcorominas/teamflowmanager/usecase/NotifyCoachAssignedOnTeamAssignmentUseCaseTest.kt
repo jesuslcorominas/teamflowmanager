@@ -1,7 +1,6 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
-import com.jesuslcorominas.teamflowmanager.domain.model.NotificationPayload
-import com.jesuslcorominas.teamflowmanager.domain.model.NotificationType
+import com.jesuslcorominas.teamflowmanager.domain.model.NotificationRequest
 import com.jesuslcorominas.teamflowmanager.domain.usecase.NotifyCoachAssignedOnTeamAssignmentUseCase
 import com.jesuslcorominas.teamflowmanager.usecase.repository.FcmNotificationRepository
 import io.mockk.coVerify
@@ -21,18 +20,15 @@ class NotifyCoachAssignedOnTeamAssignmentUseCaseTest {
     }
 
     @Test
-    fun `givenDifferentAssignorAndCoach_whenInvoke_thenTypedPayloadIsSent`() = runTest {
+    fun `givenDifferentAssignorAndCoach_whenInvoke_thenRequestNamesTheTeamOnly`() = runTest {
         useCase.invoke(
             coachUserId = "coach1",
             assignedByUserId = "president1",
-            teamName = "Team Alpha",
+            teamId = "team_fs_1",
         )
 
         coVerify(exactly = 1) {
-            fcmNotificationRepository.sendNotificationToUser(
-                userId = "coach1",
-                payload = NotificationPayload.Typed.AssignedAsCoach(teamName = "Team Alpha"),
-            )
+            fcmNotificationRepository.send(NotificationRequest.CoachAssigned(teamId = "team_fs_1"))
         }
     }
 
@@ -41,41 +37,9 @@ class NotifyCoachAssignedOnTeamAssignmentUseCaseTest {
         useCase.invoke(
             coachUserId = "president1",
             assignedByUserId = "president1",
-            teamName = "Team Alpha",
+            teamId = "team_fs_1",
         )
 
-        coVerify(exactly = 0) { fcmNotificationRepository.sendNotificationToUser(any(), any()) }
-    }
-
-    @Test
-    fun `givenDifferentAssignorAndCoach_whenInvoke_thenPayloadTypeIsAssignedAsCoach`() = runTest {
-        useCase.invoke(
-            coachUserId = "coach1",
-            assignedByUserId = "president1",
-            teamName = "Atlético Junior",
-        )
-
-        coVerify {
-            fcmNotificationRepository.sendNotificationToUser(
-                userId = "coach1",
-                payload = match { it is NotificationPayload.Typed && it.type == NotificationType.ASSIGNED_AS_COACH },
-            )
-        }
-    }
-
-    @Test
-    fun `givenDifferentAssignorAndCoach_whenInvoke_thenPayloadParamsContainTeamName`() = runTest {
-        useCase.invoke(
-            coachUserId = "coach1",
-            assignedByUserId = "president1",
-            teamName = "Atlético Junior",
-        )
-
-        coVerify {
-            fcmNotificationRepository.sendNotificationToUser(
-                userId = "coach1",
-                payload = match { it is NotificationPayload.Typed && it.params["teamName"] == "Atlético Junior" },
-            )
-        }
+        coVerify(exactly = 0) { fcmNotificationRepository.send(any()) }
     }
 }

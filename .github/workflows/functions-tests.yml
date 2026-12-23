@@ -1,0 +1,37 @@
+name: Cloud Functions Tests
+
+# Runs the unit tests of firebase-functions/ with Node's built-in test runner.
+# The logic under test has no Firebase dependency and uses in-memory doubles, so
+# the job installs nothing, needs no secrets and talks to no Firebase project.
+# Deploying the functions stays a manual step.
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'firebase-functions/**'
+      - '.github/workflows/functions-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: functions-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  functions-tests:
+    name: Cloud Functions tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: firebase-functions
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm test

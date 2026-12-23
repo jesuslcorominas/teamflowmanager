@@ -1,12 +1,13 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
-import com.jesuslcorominas.teamflowmanager.domain.model.FcmTokenEntry
 import com.jesuslcorominas.teamflowmanager.usecase.repository.FcmTokenProviderRepository
 import com.jesuslcorominas.teamflowmanager.usecase.repository.FcmTokenRepository
 import com.jesuslcorominas.teamflowmanager.usecase.repository.NotificationTopicRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -36,6 +37,7 @@ class SyncFcmTokenUseCaseTest {
 
         useCase("userA", "android", "club1")
 
+        coVerify(exactly = 0) { fcmTokenRepository.claimDeviceToken(any()) }
         coVerify(exactly = 0) { fcmTokenRepository.saveToken(any(), any(), any(), any()) }
         coVerify(exactly = 0) { fcmTokenRepository.deleteToken(any(), any()) }
         coVerify(exactly = 0) { notificationTopicRepository.subscribeToClub(any()) }
@@ -43,54 +45,55 @@ class SyncFcmTokenUseCaseTest {
     }
 
     @Test
-    fun `when no other users on device, saves token and subscribes to club`() = runTest {
+    fun `releases the device on the server, then saves token and subscribes to club`() = runTest {
         coEvery { fcmTokenProviderRepository.getToken() } returns "token123"
-        coEvery { fcmTokenRepository.findTokensForOtherUsers("token123", "userA") } returns emptyList()
+
+        useCase("userA", "android", "club1")
+
+        coVerifyOrder {
+            fcmTokenRepository.claimDeviceToken("token123")
+            fcmTokenRepository.saveToken("userA", "token123", "android", "club_club1")
+            notificationTopicRepository.subscribeToClub("club1")
+        }
+    }
+
+    @Test
+    fun `never reads or deletes tokens of other users`() = runTest {
+        coEvery { fcmTokenProviderRepository.getToken() } returns "token123"
+
+        useCase("userB", "android", "club2")
+
+        coVerify(exactly = 0) { fcmTokenRepository.deleteToken(any(), any()) }
+        coVerify(exactly = 0) { fcmTokenRepository.getTokenEntry(any(), any()) }
+        coVerify(exactly = 0) { notificationTopicRepository.unsubscribeFromRawTopic(any()) }
+    }
+
+    @Test
+    fun `when releasing the device fails, still saves token and subscribes to club`() = runTest {
+        coEvery { fcmTokenProviderRepository.getToken() } returns "token123"
+        coEvery { fcmTokenRepository.claimDeviceToken(any()) } throws RuntimeException("server unreachable")
 
         useCase("userA", "android", "club1")
 
         coVerify { fcmTokenRepository.saveToken("userA", "token123", "android", "club_club1") }
         coVerify { notificationTopicRepository.subscribeToClub("club1") }
-        coVerify(exactly = 0) { notificationTopicRepository.unsubscribeFromRawTopic(any()) }
-        coVerify(exactly = 0) { fcmTokenRepository.deleteToken(any(), any()) }
     }
 
-    @Test
-    fun `when another user token exists, unsubscribes and cleans up before saving`() = runTest {
+    @Test(expected = CancellationException::class)
+    fun `when the sync is cancelled while releasing the device, the cancellation propagates`() = runTest {
         coEvery { fcmTokenProviderRepository.getToken() } returns "token123"
-        coEvery { fcmTokenRepository.findTokensForOtherUsers("token123", "userB") } returns listOf(
-            FcmTokenEntry("docId1", "userA", "club_clubA"),
-        )
+        coEvery { fcmTokenRepository.claimDeviceToken(any()) } throws CancellationException("cancelled")
 
-        useCase("userB", "android", "club2")
-
-        coVerify { notificationTopicRepository.unsubscribeFromRawTopic("club_clubA") }
-        coVerify { fcmTokenRepository.deleteToken("userA", "token123") }
-        coVerify { fcmTokenRepository.saveToken("userB", "token123", "android", "club_club2") }
-        coVerify { notificationTopicRepository.subscribeToClub("club2") }
+        useCase("userA", "android", "club1")
     }
 
     @Test
     fun `when clubRemoteId is null, saves token without subscribing`() = runTest {
         coEvery { fcmTokenProviderRepository.getToken() } returns "token123"
-        coEvery { fcmTokenRepository.findTokensForOtherUsers(any(), any()) } returns emptyList()
 
         useCase("userA", "android", null)
 
         coVerify { fcmTokenRepository.saveToken("userA", "token123", "android", null) }
         coVerify(exactly = 0) { notificationTopicRepository.subscribeToClub(any()) }
-    }
-
-    @Test
-    fun `when other user has no topic, skips unsubscribe but still deletes`() = runTest {
-        coEvery { fcmTokenProviderRepository.getToken() } returns "token123"
-        coEvery { fcmTokenRepository.findTokensForOtherUsers("token123", "userB") } returns listOf(
-            FcmTokenEntry("docId1", "userA", null),
-        )
-
-        useCase("userB", "android", null)
-
-        coVerify(exactly = 0) { notificationTopicRepository.unsubscribeFromRawTopic(any()) }
-        coVerify { fcmTokenRepository.deleteToken("userA", "token123") }
     }
 }

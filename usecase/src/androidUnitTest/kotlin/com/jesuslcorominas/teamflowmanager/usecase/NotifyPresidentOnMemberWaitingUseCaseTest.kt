@@ -1,6 +1,6 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
-import com.jesuslcorominas.teamflowmanager.domain.model.NotificationPayload
+import com.jesuslcorominas.teamflowmanager.domain.model.NotificationRequest
 import com.jesuslcorominas.teamflowmanager.domain.model.NotificationType
 import com.jesuslcorominas.teamflowmanager.domain.model.PresidentNotification
 import com.jesuslcorominas.teamflowmanager.domain.usecase.NotifyPresidentOnMemberWaitingUseCase
@@ -58,7 +58,7 @@ class NotifyPresidentOnMemberWaitingUseCaseTest {
         }
 
     @Test
-    fun `invoke sends FCM push notification to president`() =
+    fun `invoke asks the server to notify the club owner without personal data`() =
         runTest {
             // Given
             val clubId = "club-fs-1"
@@ -70,11 +70,8 @@ class NotifyPresidentOnMemberWaitingUseCaseTest {
             useCase(clubId, presidentUserId, userName, userEmail)
 
             // Then
-            coVerify {
-                fcmNotificationRepository.sendNotificationToUser(
-                    userId = presidentUserId,
-                    payload = NotificationPayload.Typed.UserWaitingForAssignment(userName = userName, userEmail = userEmail),
-                )
+            coVerify(exactly = 1) {
+                fcmNotificationRepository.send(NotificationRequest.MemberWaiting(clubId = clubId))
             }
         }
 
@@ -86,7 +83,7 @@ class NotifyPresidentOnMemberWaitingUseCaseTest {
             val presidentUserId = "president-uid"
             val userName = "Bob"
             val userEmail = "bob@example.com"
-            coEvery { fcmNotificationRepository.sendNotificationToUser(any(), any()) } throws RuntimeException("FCM down")
+            coEvery { fcmNotificationRepository.send(any()) } throws RuntimeException("FCM down")
 
             // When — must not throw
             useCase(clubId, presidentUserId, userName, userEmail)

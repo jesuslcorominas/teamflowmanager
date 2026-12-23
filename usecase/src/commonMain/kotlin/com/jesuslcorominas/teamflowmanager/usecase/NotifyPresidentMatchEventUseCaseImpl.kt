@@ -1,7 +1,7 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
 import com.jesuslcorominas.teamflowmanager.domain.model.NotificationEventType
-import com.jesuslcorominas.teamflowmanager.domain.model.NotificationPayload
+import com.jesuslcorominas.teamflowmanager.domain.model.NotificationRequest
 import com.jesuslcorominas.teamflowmanager.domain.model.NotificationType
 import com.jesuslcorominas.teamflowmanager.domain.model.PresidentNotification
 import com.jesuslcorominas.teamflowmanager.domain.model.resolveDisplayOrder
@@ -43,14 +43,14 @@ internal class NotifyPresidentMatchEventUseCaseImpl(
                     .first()
             if (!prefs.isEnabledFor(teamRemoteId, eventType)) return
 
-            val payload = buildPayload(event)
+            val request = buildRequest(event, matchId)
 
             presidentNotificationRepository.createNotification(
                 clubId = clubRemoteId,
                 notification = buildFirestoreNotification(event, matchId),
             )
 
-            fcmNotificationRepository.sendNotificationToUser(presidentUserId, payload)
+            fcmNotificationRepository.send(request)
         } catch (e: Exception) {
             // Notification failure must not affect match flow
         }
@@ -114,27 +114,25 @@ internal class NotifyPresidentMatchEventUseCaseImpl(
         )
     }
 
-    private fun buildPayload(event: MatchEventNotification): NotificationPayload =
+    private fun buildRequest(
+        event: MatchEventNotification,
+        matchId: String,
+    ): NotificationRequest =
         when (event) {
-            is MatchEventNotification.Start ->
-                NotificationPayload.Typed.MatchStart(event.teamName, event.opponent, event.isHome)
+            is MatchEventNotification.Start -> NotificationRequest.MatchStart(matchId)
             is MatchEventNotification.End ->
-                NotificationPayload.Typed.MatchEnd(
-                    event.teamName,
-                    event.opponent,
-                    event.teamGoals,
-                    event.opponentGoals,
-                    event.isHome,
+                NotificationRequest.MatchEnd(
+                    matchId = matchId,
+                    teamGoals = event.teamGoals,
+                    opponentGoals = event.opponentGoals,
                 )
             is MatchEventNotification.Goal ->
-                NotificationPayload.Typed.GoalScored(
-                    teamName = event.teamName,
-                    opponentName = event.opponentName,
+                NotificationRequest.Goal(
+                    matchId = matchId,
                     teamGoals = event.teamGoals,
                     opponentGoals = event.opponentGoals,
                     minuteOfPlay = event.minuteOfPlay,
                     isOpponentGoal = event.isOpponentGoal,
-                    isHome = event.isHome,
                 )
         }
 }

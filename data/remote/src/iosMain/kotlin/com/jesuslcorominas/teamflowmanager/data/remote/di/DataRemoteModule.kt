@@ -11,6 +11,7 @@ import com.jesuslcorominas.teamflowmanager.data.core.datasource.FcmTokenProvider
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.GoalDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.MatchDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.MatchOperationDataSource
+import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationFunctionsDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationPermissionDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationPreferencesDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationTopicDataSource
@@ -34,6 +35,7 @@ import com.jesuslcorominas.teamflowmanager.data.remote.datasource.IosNotificatio
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.MatchFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.MatchOperationFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.NoOpDynamicLinkDataSource
+import com.jesuslcorominas.teamflowmanager.data.remote.datasource.NotificationFunctionsDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.NotificationPreferencesFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.PendingCoachAssignmentFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.PlayerFirestoreDataSourceImpl
@@ -117,11 +119,12 @@ actual val dataRemoteModule: Module =
         single<DynamicLinkDataSource> { NoOpDynamicLinkDataSource() }
 
         // Push notifications (FCM over APNs)
-        single<FcmDataSource> {
-            IosFcmDataSourceImpl(
-                firestore = get(),
+        single<FcmDataSource> { IosFcmDataSourceImpl(firestore = get()) }
+        single<NotificationFunctionsDataSource> {
+            NotificationFunctionsDataSourceImpl(
                 httpClient = get(),
                 functionsBaseUrl = functionsBaseUrl(),
+                authDataSource = get(),
             )
         }
         singleOf(::IosFcmTokenProviderDataSourceImpl) bind FcmTokenProviderDataSource::class

@@ -20,8 +20,9 @@ interface FcmTokenRepository {
         token: String,
     ): FcmTokenEntry?
 
-    suspend fun findTokensForOtherUsers(
-        token: String,
-        currentUserId: String,
-    ): List<FcmTokenEntry>
+    /**
+     * Releases [token] from any other user who registered it on this device
+     * before, so only the signed-in user keeps receiving notifications on it.
+     */
+    suspend fun claimDeviceToken(token: String)
 }
