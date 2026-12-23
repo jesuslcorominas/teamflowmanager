@@ -134,6 +134,20 @@ describe('fcmTokens', () => {
       await assertSucceeds(setDoc(ref(dbAs(env, ALICE), shortToken), tokenDoc(ALICE, shortToken)));
     });
 
+    it('accepts a token of exactly 16 characters with the whole token in the id', async () => {
+      const db = dbAs(env, ALICE);
+      const token16 = 'abcdefgh_ij:klmn';
+      await assertSucceeds(setDoc(ref(db, token16), tokenDoc(ALICE, token16)));
+      await assertFails(setDoc(doc(db, `fcmTokens/${ALICE}_${token16.slice(-15)}`), tokenDoc(ALICE, token16)));
+    });
+
+    it('accepts platform and topic at their maximum length', async () => {
+      const db = dbAs(env, ALICE);
+      const base = tokenDoc(ALICE, FCM_TOKEN);
+      await assertSucceeds(setDoc(ref(db, FCM_TOKEN), { ...base, platform: 'p'.repeat(16) }));
+      await assertSucceeds(setDoc(ref(db, FCM_TOKEN), { ...base, topic: `club_${'c'.repeat(135)}` }));
+    });
+
     it('the document id must end with the last 16 characters of its token', async () => {
       const db = dbAs(env, ALICE);
       await assertFails(setDoc(doc(db, aliceOwn), tokenDoc(ALICE, FCM_TOKEN)));
