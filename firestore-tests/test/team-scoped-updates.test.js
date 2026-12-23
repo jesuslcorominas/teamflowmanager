@@ -4,7 +4,7 @@
 // update it, and teamId never changes.
 
 const { describe, it, before, beforeEach, after } = require('node:test');
-const { doc, setDoc, updateDoc } = require('firebase/firestore');
+const { deleteDoc, doc, setDoc, updateDoc } = require('firebase/firestore');
 const {
   createEnv, seed, dbAs, assertFails, assertSucceeds, team, U, standardWorld, TEAM_SCOPED,
 } = require('./helpers');
@@ -32,6 +32,15 @@ describe('team-scoped updates', () => {
     await seed(env, world);
   });
   after(async () => { await env.cleanup(); });
+
+  describe('playerTimes keyed by player', () => {
+    it('an existing player time keeps its teamId for the coach of another team', async () => {
+      await seed(env, { 'playerTimes/player_p9': TEAM_SCOPED.playerTimes('player_p9', 'teamC') });
+      const db = dbAs(env, U.coachA);
+      await assertFails(setDoc(doc(db, 'playerTimes/player_p9'), TEAM_SCOPED.playerTimes('player_p9', 'teamA')));
+      await assertFails(deleteDoc(doc(db, 'playerTimes/player_p9')));
+    });
+  });
 
   for (const [col, build] of Object.entries(TEAM_SCOPED)) {
     describe(col, () => {

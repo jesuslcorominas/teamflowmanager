@@ -222,6 +222,7 @@ service cloud.firestore {
       allow update: if isCoachOfCurrentTeam();
     }
 
+    // Documents are keyed by player; an existing doc keeps its teamId.
     match /playerTimes/{docId} {
       allow read: if isAuthenticated();
       allow create: if userIsTeamOwner(request.resource.data.teamId);
