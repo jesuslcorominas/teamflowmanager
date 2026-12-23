@@ -47,6 +47,10 @@ describe('team-scoped updates', () => {
         await assertFails(setDoc(doc(dbAs(env, TWO_TEAM_COACH), `${col}/docX`), build('docX', 'teamY')));
       });
 
+      it('teamId cannot move to a team the coach does not coach', async () => {
+        await assertFails(updateDoc(doc(dbAs(env, TWO_TEAM_COACH), `${col}/docX`), { teamId: 'teamA' }));
+      });
+
       it('a document without teamId cannot be updated', async () => {
         await assertFails(setDoc(doc(dbAs(env, U.coachA), `${col}/noTeam`), build('noTeam', 'teamA')));
       });
@@ -56,7 +60,7 @@ describe('team-scoped updates', () => {
       });
 
       it('the coach of the current team still updates it keeping teamId', async () => {
-        await assertSucceeds(setDoc(doc(dbAs(env, TWO_TEAM_COACH), `${col}/docX`), build('docX', 'teamX')));
+        await assertSucceeds(setDoc(doc(dbAs(env, TWO_TEAM_COACH), `${col}/docX`), { ...build('docX', 'teamX'), updatedField: 1 }));
       });
     });
   }
