@@ -4,6 +4,7 @@ import com.jesuslcorominas.teamflowmanager.domain.usecase.SyncFcmTokenUseCase
 import com.jesuslcorominas.teamflowmanager.usecase.repository.FcmTokenProviderRepository
 import com.jesuslcorominas.teamflowmanager.usecase.repository.FcmTokenRepository
 import com.jesuslcorominas.teamflowmanager.usecase.repository.NotificationTopicRepository
+import kotlinx.coroutines.CancellationException
 
 class SyncFcmTokenUseCaseImpl(
     private val fcmTokenProviderRepository: FcmTokenProviderRepository,
@@ -18,11 +19,14 @@ class SyncFcmTokenUseCaseImpl(
         val token = fcmTokenProviderRepository.getToken()
         if (token.isEmpty()) return
 
-        // Cleanup: remove tokens of other users on this device and unsubscribe their topics
-        val othersTokens = fcmTokenRepository.findTokensForOtherUsers(token, userId)
-        for (entry in othersTokens) {
-            entry.topic?.let { notificationTopicRepository.unsubscribeFromRawTopic(it) }
-            fcmTokenRepository.deleteToken(entry.userId, token)
+        // Release this device from users who signed in on it before. Best effort: if the
+        // server cannot be reached, the current user's token must still be saved.
+        try {
+            fcmTokenRepository.claimDeviceToken(token)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Retried on the next sync (splash, login or club change).
         }
 
         // Save current user token with their club topic

@@ -1,6 +1,6 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
-import com.jesuslcorominas.teamflowmanager.domain.model.NotificationPayload
+import com.jesuslcorominas.teamflowmanager.domain.model.NotificationRequest
 import com.jesuslcorominas.teamflowmanager.domain.model.NotificationType
 import com.jesuslcorominas.teamflowmanager.domain.model.PresidentNotification
 import com.jesuslcorominas.teamflowmanager.domain.usecase.NotifyPresidentOnMemberWaitingUseCase
@@ -39,14 +39,7 @@ internal class NotifyPresidentOnMemberWaitingUseCaseImpl(
         )
 
         try {
-            fcmNotificationRepository.sendNotificationToUser(
-                userId = presidentUserId,
-                payload =
-                    NotificationPayload.Typed.UserWaitingForAssignment(
-                        userName = userName,
-                        userEmail = userEmail,
-                    ),
-            )
+            fcmNotificationRepository.send(NotificationRequest.MemberWaiting(clubId = clubId))
         } catch (e: Exception) {
             // FCM failure must not prevent Firestore notification from being saved
         }

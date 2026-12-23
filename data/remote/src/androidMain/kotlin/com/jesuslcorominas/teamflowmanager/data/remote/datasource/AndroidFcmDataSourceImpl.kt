@@ -2,15 +2,11 @@ package com.jesuslcorominas.teamflowmanager.data.remote.datasource
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.FcmDataSource
-import com.jesuslcorominas.teamflowmanager.data.remote.api.FcmNotificationApi
-import com.jesuslcorominas.teamflowmanager.data.remote.api.model.SendNotificationRequest
 import com.jesuslcorominas.teamflowmanager.domain.model.FcmTokenEntry
-import com.jesuslcorominas.teamflowmanager.domain.model.NotificationPayload
 import kotlinx.coroutines.tasks.await
 
 internal class AndroidFcmDataSourceImpl(
     private val firestore: FirebaseFirestore,
-    private val fcmNotificationApi: FcmNotificationApi,
 ) : FcmDataSource {
     override suspend fun saveToken(
         userId: String,
@@ -51,55 +47,6 @@ internal class AndroidFcmDataSourceImpl(
         } else {
             null
         }
-    }
-
-    override suspend fun findTokensForOtherUsers(
-        token: String,
-        currentUserId: String,
-    ): List<FcmTokenEntry> {
-        val snapshot =
-            firestore.collection(COLLECTION)
-                .whereEqualTo("token", token)
-                .get()
-                .await()
-        return snapshot.documents
-            .filter { it.getString("userId") != currentUserId }
-            .map { doc ->
-                FcmTokenEntry(
-                    docId = doc.id,
-                    userId = doc.getString("userId") ?: "",
-                    topic = doc.getString("topic"),
-                )
-            }
-    }
-
-    override suspend fun getTokensByUserId(userId: String): List<String> =
-        firestore.collection(COLLECTION)
-            .whereEqualTo("userId", userId)
-            .get()
-            .await()
-            .documents.mapNotNull { it.getString("token") }
-
-    override suspend fun sendNotification(
-        token: String,
-        payload: NotificationPayload,
-    ) {
-        val request =
-            when (payload) {
-                is NotificationPayload.FreeText ->
-                    SendNotificationRequest(
-                        token = token,
-                        title = payload.title,
-                        body = payload.body,
-                    )
-                is NotificationPayload.Typed ->
-                    SendNotificationRequest(
-                        token = token,
-                        type = payload.type.key,
-                        params = payload.params.ifEmpty { null },
-                    )
-            }
-        fcmNotificationApi.sendNotification(request)
     }
 
     private fun docId(

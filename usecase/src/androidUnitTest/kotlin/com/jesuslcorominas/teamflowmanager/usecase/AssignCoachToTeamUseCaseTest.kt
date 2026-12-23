@@ -139,7 +139,7 @@ class AssignCoachToTeamUseCaseTest {
 
         useCase.invoke("team_fs_1", "coach1")
 
-        coVerify { notifyCoachAssigned(coachUserId = "coach1", assignedByUserId = "user1", teamName = "Team A") }
+        coVerify { notifyCoachAssigned(coachUserId = "coach1", assignedByUserId = "user1", teamId = "team_fs_1") }
     }
 
     @Test

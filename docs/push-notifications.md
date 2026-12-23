@@ -5,13 +5,28 @@ This document describes the Firebase Cloud Messaging (FCM) push notification inf
 ## Architecture
 
 ```
-Firebase Cloud Functions (trigger)
-    ↓ sends FCM message to topic
-FCM topic: club_{clubFirestoreId}
-    ↓ delivered to subscribed devices
-TeamFlowFirebaseMessagingService (Android)
-    ↓ shows local notification
+App (use case) → NotificationRequest (event + team, club or match id)
+    ↓ POST notifyClubMember, Authorization: Bearer <Firebase ID token>
+Cloud Function (Admin SDK)
+    ├── verifies the caller and checks they may send this event
+    ├── resolves the recipient and their fcmTokens
+    └── builds the text from a server template and sends it
+        ↓
+TeamFlowFirebaseMessagingService (Android) / AppDelegate (iOS)
+    ↓ shows the notification
 ```
+
+The app never reads another user's tokens and never chooses the recipient: it names the
+event and its context, and the server decides who receives it.
+
+| Event | Sent by | Body sent by the app | Recipient |
+|---|---|---|---|
+| `ASSIGNED_AS_COACH` | A president of the team's club | `teamId` | The team's assigned coach (skipped if it is the caller) |
+| `USER_WAITING_FOR_ASSIGNMENT` | A member of the club | `clubId` | The club owner |
+| `MATCH_START` / `MATCH_END` / `GOAL` | The team's assigned coach | `matchId` + goals (0-99), minute (`12` or `45+2`), scorer flag | The owner of the team's club |
+
+Team and opponent names come from Firestore, not from the request. Match notifications are
+only sent when the president's notification preferences allow them (checked in the app).
 
 ## Permission and Token Lifecycle
 
@@ -32,15 +47,14 @@ TeamFlowFirebaseMessagingService (Android)
 ```
 1. Get FCM token from device
 2. If token is empty → return (Firebase not ready yet)
-3. Query Firestore for docs with same token but different userId
-   └── For each found doc:
-         a. Unsubscribe from stored topic (if any)
-         b. Delete the Firestore doc
+3. POST claimDeviceToken {token}: the server deletes the docs of other users with this token
+   and unsubscribes it from their topics. Best effort: a failure is ignored and retried on the
+   next sync.
 4. Save new doc: {userId, token, platform, topic}
 5. If clubFirestoreId != null → subscribeToTopic("club_{clubFirestoreId}")
 ```
 
-Steps 3–4 (cleanup) always run, regardless of whether the user was granted permission — the
+Steps 3–4 always run, regardless of whether the user was granted permission — the
 caller (LoginViewModel) decides whether to invoke the use case based on the permission check.
 
 ### Logout flow
@@ -71,7 +85,7 @@ User A re-logs in → no leftover B doc to clean → saves A doc + subscribes to
 No-logout scenario:
 User A logged in → doc {userA, token, topic:"club_A"}
 User B logs in (with permission) →
-  SyncFcmToken finds A's doc → unsubscribes club_A → deletes A doc → saves B doc ✓
+  claimDeviceToken removes A's doc and unsubscribes club_A → saves B doc ✓
 User A re-logs in →
   No B doc found (B did not create one if denied) → saves A doc + subscribes ✓
 ```
@@ -85,7 +99,9 @@ User A re-logs in →
 | Domain | `IsNotificationPermissionGrantedUseCase` | Check if POST_NOTIFICATIONS is granted |
 | Domain | `SubscribeToClubNotificationsUseCase` | Subscribe to club topic (standalone) |
 | Domain | `UnsubscribeFromClubNotificationsUseCase` | Unsubscribe from club topic (standalone) |
-| UseCase (Android) | `SyncFcmTokenUseCaseImpl` | Cleanup + save + subscribe |
+| UseCase | `SyncFcmTokenUseCaseImpl` | Claim device (server) + save + subscribe |
+| UseCase | `Notify*UseCaseImpl` | Build the `NotificationRequest` of each event |
+| Data (common) | `NotificationFunctionsDataSourceImpl` | Calls `notifyClubMember` and `claimDeviceToken` with the ID token |
 | UseCase (Android) | `DeleteFcmTokenUseCaseImpl` | Read topic → unsubscribe → delete |
 | UseCase (Android) | `IsNotificationPermissionGrantedUseCaseImpl` | Delegates to repository |
 | Data (Android) | `FcmTokenProviderDataSourceImpl` | Gets token via `FirebaseMessaging.getInstance().token.await()` |
@@ -121,24 +137,14 @@ Document ID: `{userId}_{last16charsOfToken}`
 Collection: `fcmTokens`
 Fields: `token` (Ascending)
 
-This index is needed for the `findTokensForOtherUsers` query.
+This index is used by `claimDeviceToken` (Admin SDK) to find the docs of a device token.
 Create it in Firebase Console → Firestore → Indexes → Single field, or via `firestore.indexes.json`.
 
-### Firestore Security Rules
+### Access
 
-```
-match /fcmTokens/{docId} {
-  // Only the owning user can write their own token
-  allow write: if request.auth != null
-               && request.resource.data.userId == request.auth.uid;
-  // Cloud Functions read with admin SDK (no rule needed)
-  allow read: if false;
-}
-```
-
-> Note: the `findTokensForOtherUsers` query reads docs from other users. This requires an
-> admin SDK (Cloud Function) or relaxed read rules. Consider running cleanup via Cloud Function
-> trigger instead of client-side if security rules are a concern.
+The app only creates, reads and deletes its own documents (`{userId}_...`). Reading the tokens
+of a recipient and removing other users' documents happens in the Cloud Functions, with the
+Admin SDK.
 
 ### FCM Topics
 
@@ -196,29 +202,34 @@ When ready to activate in PROD:
 2. Deploy Cloud Functions (see below) to `teamflow-manager-prod`
 3. Ensure `google-services.json` (prod flavor) points to the prod project
 
-## Cloud Functions (Pending)
+## Cloud Functions
 
-Server-side notification sending is not yet implemented. Future Cloud Functions will trigger on
-Firestore writes and send FCM messages to club topics:
+Code in `firebase-functions/notifications.js` (HTTP wrappers) and `notificationsCore.js`
+(logic, tested with `npm test` in `firebase-functions/`, no Firebase project needed). Both are
+2nd generation HTTP functions that require `Authorization: Bearer <Firebase ID token>`.
 
-- **`notifyClubOnMatchCreated`** — write to `matches/` → notify `club_{clubFirestoreId}`
-- **`notifyClubOnMatchResult`** — match status → FINISHED → notify club
-- **`notifyPlayerOnSubstitution`** — write to `playerSubstitutions/` → notify specific player
+- **`notifyClubMember`** — body `{type, teamId | clubId | matchId, ...}`; answers `{sent}`.
+  401 without a valid token, 400 for an invalid body, 403 if the caller may not send that
+  event, 404 if the team, club or match does not exist. Token documents FCM reports as no
+  longer registered are deleted.
+- **`claimDeviceToken`** — body `{token}`; answers `{released}`.
 
-Deployment:
+Templates (Spanish text, home team first) live in `notificationTemplates.js`. The older
+`sendNotification` function stays deployed for app versions that still call it.
+
+Deployment (never automatic, dev first):
 ```bash
-cd functions
-firebase deploy --only functions --project teamflow-manager-dev
+firebase deploy --only functions:notifyClubMember,functions:claimDeviceToken --project teamflow-manager-dev
+firebase deploy --only functions:notifyClubMember,functions:claimDeviceToken --project teamflow-manager-897a3
 ```
-
-> Requires Firebase CLI authenticated and Blaze (pay-as-you-go) plan.
 
 ## Known Risks
 
-- **`findTokensForOtherUsers` reads other users' docs**: client-side Firestore rules may block
-  this query. Consider running cleanup server-side via Cloud Functions if this becomes a problem.
-- **Race condition on shared device**: if A and B log in simultaneously, both may read each
-  other's docs before deletion. Impact: transient duplicate subscription. Low probability.
+- **Race condition on shared device**: if A and B log in simultaneously on the same device,
+  each claim may run before the other's doc exists. Impact: transient duplicate subscription
+  until the next sync. Low probability.
+- **Claim failure**: if `claimDeviceToken` cannot be reached, the previous user's doc stays until
+  the next successful sync; the current user's token is saved anyway.
 - **Token empty on first login**: Firebase may take time to generate a token. If `getToken()`
   returns empty, the use case returns early. Subscription is deferred to next login or explicit
   re-sync call.

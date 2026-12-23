@@ -1,7 +1,7 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
 import com.jesuslcorominas.teamflowmanager.domain.model.Club
-import com.jesuslcorominas.teamflowmanager.domain.model.NotificationPayload
+import com.jesuslcorominas.teamflowmanager.domain.model.NotificationRequest
 import com.jesuslcorominas.teamflowmanager.domain.model.UserNotificationPreferences
 import com.jesuslcorominas.teamflowmanager.domain.usecase.MatchEventNotification
 import com.jesuslcorominas.teamflowmanager.domain.usecase.NotifyPresidentMatchEventUseCase
@@ -67,10 +67,7 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then
             coVerify {
-                fcmNotificationRepository.sendNotificationToUser(
-                    userId = presidentUserId,
-                    payload = NotificationPayload.Typed.MatchStart("Team A", "Team B"),
-                )
+                fcmNotificationRepository.send(NotificationRequest.MatchStart(matchId))
             }
         }
 
@@ -89,7 +86,7 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then
             coVerify(exactly = 0) {
-                fcmNotificationRepository.sendNotificationToUser(any(), any())
+                fcmNotificationRepository.send(any())
             }
         }
 
@@ -101,7 +98,7 @@ class NotifyPresidentMatchEventUseCaseTest {
                 notificationPreferencesRepository.getPreferences(presidentUserId, clubRemoteId)
             } returns flowOf(UserNotificationPreferences(userId = presidentUserId))
             coEvery {
-                fcmNotificationRepository.sendNotificationToUser(any(), any())
+                fcmNotificationRepository.send(any())
             } throws RuntimeException("FCM error")
 
             val event = MatchEventNotification.Goal("Team A", "Rival", 1, 0, "15", false)
@@ -123,7 +120,7 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then
             coVerify(exactly = 0) {
-                fcmNotificationRepository.sendNotificationToUser(any(), any())
+                fcmNotificationRepository.send(any())
             }
         }
 
@@ -142,11 +139,9 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then
             coVerify {
-                fcmNotificationRepository.sendNotificationToUser(
-                    userId = presidentUserId,
-                    payload = NotificationPayload.Typed.GoalScored(
-                        teamName = "Team A",
-                        opponentName = "Rival",
+                fcmNotificationRepository.send(
+                    NotificationRequest.Goal(
+                        matchId = matchId,
                         teamGoals = 2,
                         opponentGoals = 1,
                         minuteOfPlay = "22",
@@ -171,7 +166,7 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then
             coVerify(exactly = 0) {
-                fcmNotificationRepository.sendNotificationToUser(any(), any())
+                fcmNotificationRepository.send(any())
             }
         }
 
@@ -190,9 +185,8 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then
             coVerify {
-                fcmNotificationRepository.sendNotificationToUser(
-                    userId = presidentUserId,
-                    payload = NotificationPayload.Typed.MatchEnd("Team A", "Rival", 3, 2),
+                fcmNotificationRepository.send(
+                    NotificationRequest.MatchEnd(matchId = matchId, teamGoals = 3, opponentGoals = 2),
                 )
             }
         }
@@ -223,7 +217,7 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then
             coVerify(exactly = 0) {
-                fcmNotificationRepository.sendNotificationToUser(any(), any())
+                fcmNotificationRepository.send(any())
             }
         }
 
@@ -253,7 +247,7 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then
             coVerify {
-                fcmNotificationRepository.sendNotificationToUser(presidentUserId, any())
+                fcmNotificationRepository.send(any())
             }
         }
 
@@ -299,7 +293,7 @@ class NotifyPresidentMatchEventUseCaseTest {
     // --- isHome=false (away match) tests ---
 
     @Test
-    fun `start away match sends FCM payload with isHome false`() =
+    fun `start away match asks the server to notify by match id only`() =
         runTest {
             // Given
             every {
@@ -313,10 +307,7 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then: payload preserves teamName/opponent without inversion; isHome=false propagated
             coVerify {
-                fcmNotificationRepository.sendNotificationToUser(
-                    userId = presidentUserId,
-                    payload = NotificationPayload.Typed.MatchStart("Team A", "Rival", isHome = false),
-                )
+                fcmNotificationRepository.send(NotificationRequest.MatchStart(matchId))
             }
         }
 
@@ -343,7 +334,7 @@ class NotifyPresidentMatchEventUseCaseTest {
         }
 
     @Test
-    fun `goal away match sends FCM payload with teamGoals and opponentGoals not inverted`() =
+    fun `goal away match sends teamGoals and opponentGoals not inverted`() =
         runTest {
             // Given
             every {
@@ -366,16 +357,13 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then: teamGoals/opponentGoals remain as-is; isHome=false propagated
             coVerify {
-                fcmNotificationRepository.sendNotificationToUser(
-                    userId = presidentUserId,
-                    payload = NotificationPayload.Typed.GoalScored(
-                        teamName = "Team A",
-                        opponentName = "Rival",
+                fcmNotificationRepository.send(
+                    NotificationRequest.Goal(
+                        matchId = matchId,
                         teamGoals = 0,
                         opponentGoals = 1,
                         minuteOfPlay = "15",
                         isOpponentGoal = true,
-                        isHome = false,
                     ),
                 )
             }
@@ -413,7 +401,7 @@ class NotifyPresidentMatchEventUseCaseTest {
         }
 
     @Test
-    fun `end away match sends FCM payload with teamGoals and opponentGoals not inverted`() =
+    fun `end away match sends teamGoals and opponentGoals not inverted`() =
         runTest {
             // Given
             every {
@@ -434,15 +422,8 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then: teamGoals/opponentGoals remain as-is; isHome=false propagated
             coVerify {
-                fcmNotificationRepository.sendNotificationToUser(
-                    userId = presidentUserId,
-                    payload = NotificationPayload.Typed.MatchEnd(
-                        teamName = "Team A",
-                        opponent = "Rival",
-                        teamGoals = 2,
-                        opponentGoals = 3,
-                        isHome = false,
-                    ),
+                fcmNotificationRepository.send(
+                    NotificationRequest.MatchEnd(matchId = matchId, teamGoals = 2, opponentGoals = 3),
                 )
             }
         }
@@ -494,10 +475,7 @@ class NotifyPresidentMatchEventUseCaseTest {
 
             // Then: for a home match, team comes first
             coVerify {
-                fcmNotificationRepository.sendNotificationToUser(
-                    userId = presidentUserId,
-                    payload = NotificationPayload.Typed.MatchStart("Team A", "Rival", isHome = true),
-                )
+                fcmNotificationRepository.send(NotificationRequest.MatchStart(matchId))
             }
             coVerify {
                 presidentNotificationRepository.createNotification(

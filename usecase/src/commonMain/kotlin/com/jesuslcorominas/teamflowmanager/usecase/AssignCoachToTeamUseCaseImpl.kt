@@ -95,7 +95,7 @@ internal class AssignCoachToTeamUseCaseImpl(
                 notifyCoachAssigned(
                     coachUserId = coachUserId,
                     assignedByUserId = currentUser.id,
-                    teamName = team.name,
+                    teamId = teamId,
                 )
             } catch (_: Exception) {
                 // Notification failures must not break the assignment flow

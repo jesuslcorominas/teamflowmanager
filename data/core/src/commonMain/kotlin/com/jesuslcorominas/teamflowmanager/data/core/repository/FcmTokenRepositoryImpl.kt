@@ -1,11 +1,13 @@
 package com.jesuslcorominas.teamflowmanager.data.core.repository
 
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.FcmDataSource
+import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationFunctionsDataSource
 import com.jesuslcorominas.teamflowmanager.domain.model.FcmTokenEntry
 import com.jesuslcorominas.teamflowmanager.usecase.repository.FcmTokenRepository
 
 class FcmTokenRepositoryImpl(
     private val fcmDataSource: FcmDataSource,
+    private val notificationFunctionsDataSource: NotificationFunctionsDataSource,
 ) : FcmTokenRepository {
     override suspend fun saveToken(
         userId: String,
@@ -24,8 +26,5 @@ class FcmTokenRepositoryImpl(
         token: String,
     ): FcmTokenEntry? = fcmDataSource.getTokenEntry(userId, token)
 
-    override suspend fun findTokensForOtherUsers(
-        token: String,
-        currentUserId: String,
-    ): List<FcmTokenEntry> = fcmDataSource.findTokensForOtherUsers(token, currentUserId)
+    override suspend fun claimDeviceToken(token: String) = notificationFunctionsDataSource.claimDeviceToken(token)
 }

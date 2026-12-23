@@ -15,6 +15,7 @@ import com.jesuslcorominas.teamflowmanager.data.core.datasource.FcmTokenProvider
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.GoalDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.MatchDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.MatchOperationDataSource
+import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationFunctionsDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationPermissionDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationPreferencesDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.NotificationTopicDataSource
@@ -25,9 +26,7 @@ import com.jesuslcorominas.teamflowmanager.data.core.datasource.PlayerTimeDataSo
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.PlayerTimeHistoryDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.PresidentNotificationDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.TeamDataSource
-import com.jesuslcorominas.teamflowmanager.data.remote.api.FcmNotificationApi
 import com.jesuslcorominas.teamflowmanager.data.remote.api.ShortLinkApi
-import com.jesuslcorominas.teamflowmanager.data.remote.api.createFcmNotificationApi
 import com.jesuslcorominas.teamflowmanager.data.remote.api.createShortLinkApi
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.AccountDeletionDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.AndroidFcmDataSourceImpl
@@ -42,6 +41,7 @@ import com.jesuslcorominas.teamflowmanager.data.remote.datasource.FirestoreTimeP
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.GoalFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.MatchFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.MatchOperationFirestoreDataSourceImpl
+import com.jesuslcorominas.teamflowmanager.data.remote.datasource.NotificationFunctionsDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.NotificationPermissionDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.NotificationPreferencesFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.PendingCoachAssignmentFirestoreDataSourceImpl
@@ -75,7 +75,7 @@ internal val firebaseModule =
         single { FirebaseAuth.getInstance() }
         single { FirebaseFirestore.getInstance() }
         singleOf(::FirebaseAuthDataSourceImpl) bind AuthDataSource::class
-        single<FcmDataSource> { AndroidFcmDataSourceImpl(get(), get()) }
+        single<FcmDataSource> { AndroidFcmDataSourceImpl(get()) }
         singleOf(::FcmTokenProviderDataSourceImpl) bind FcmTokenProviderDataSource::class
         singleOf(::FcmNotificationTopicDataSourceImpl) bind NotificationTopicDataSource::class
         single<NotificationPermissionDataSource> { NotificationPermissionDataSourceImpl(androidApplication()) }
@@ -91,6 +91,13 @@ internal val firebaseModule =
         }
         single<ClubJoinDataSource> {
             ClubJoinDataSourceImpl(
+                httpClient = get(),
+                functionsBaseUrl = functionsBaseUrl(),
+                authDataSource = get(),
+            )
+        }
+        single<NotificationFunctionsDataSource> {
+            NotificationFunctionsDataSourceImpl(
                 httpClient = get(),
                 functionsBaseUrl = functionsBaseUrl(),
                 authDataSource = get(),
@@ -156,9 +163,6 @@ internal val ktorfitModule =
         }
         single<ShortLinkApi> {
             get<Ktorfit>().createShortLinkApi()
-        }
-        single<FcmNotificationApi> {
-            get<Ktorfit>().createFcmNotificationApi()
         }
     }
 
