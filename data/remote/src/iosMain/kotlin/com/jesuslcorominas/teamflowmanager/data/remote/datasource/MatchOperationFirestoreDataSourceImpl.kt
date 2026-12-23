@@ -2,6 +2,7 @@ package com.jesuslcorominas.teamflowmanager.data.remote.datasource
 
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.MatchOperationDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.MatchOperationFirestoreModel
+import com.jesuslcorominas.teamflowmanager.data.remote.firestore.playerTimeDocumentId
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.toDomain
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.toFirestoreModel
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.toPeriodUpdateMap
@@ -111,7 +112,7 @@ class MatchOperationFirestoreDataSourceImpl(
 
             // 1. Write all PlayerTime records
             commit.playerTimes.forEach { playerTime ->
-                val docId = "player_${playerTime.playerId}"
+                val docId = playerTimeDocumentId(teamDocId, playerTime.playerId)
                 val model = playerTime.toFirestoreModel().copy(teamId = teamDocId)
                 val docRef = firestore.collection(PLAYER_TIMES_COLLECTION).document(docId)
                 batch.set(docRef, model)
