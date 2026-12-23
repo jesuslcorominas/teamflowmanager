@@ -83,7 +83,6 @@ class CreateClubViewModel(
                     AnalyticsEvent.CLUB_CREATED,
                     mapOf(
                         AnalyticsParam.CLUB_ID to club.id.toString(),
-                        AnalyticsParam.CLUB_NAME to club.name,
                     ),
                 )
 
@@ -95,7 +94,7 @@ class CreateClubViewModel(
                 analyticsTracker.logEvent(
                     AnalyticsEvent.CLUB_CREATION_ERROR,
                     mapOf(
-                        AnalyticsParam.ERROR_MESSAGE to (e.message ?: "Unknown error"),
+                        AnalyticsParam.ERROR_TYPE to (e::class.simpleName ?: "Unknown"),
                     ),
                 )
                 _uiState.value = UiState.Error(e.message ?: "Failed to create club")

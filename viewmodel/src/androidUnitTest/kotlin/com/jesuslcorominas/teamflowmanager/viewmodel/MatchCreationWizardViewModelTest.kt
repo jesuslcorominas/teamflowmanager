@@ -1,6 +1,7 @@
 package com.jesuslcorominas.teamflowmanager.viewmodel
 
 import app.cash.turbine.test
+import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsEvent
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
@@ -27,6 +28,7 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.slot
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -365,6 +367,61 @@ class MatchCreationWizardViewModelTest {
         assertTrue(viewModel.uiState.value is MatchCreationWizardUiState.Ready)
         coVerify { onComplete() }
     }
+
+    @Test
+    fun `createMatch does not send the opponent or the location to analytics or crash logs`() =
+        runTest(testDispatcher) {
+            // Given
+            viewModel = createViewModel()
+            advanceUntilIdle()
+            viewModel.setGeneralData("ZzSentinelRival", "ZzSentinelPitch", null, null, 2)
+
+            // When
+            viewModel.createMatch(viewModel.buildMatch())
+            advanceUntilIdle()
+
+            // Then
+            coVerify { createMatchUseCase.invoke(any()) }
+            verify { analyticsTracker.logEvent(AnalyticsEvent.MATCH_CREATED, any()) }
+            TelemetryCapture.assertNoSentinelSent(
+                analyticsTracker,
+                crashReporter,
+                "ZzSentinelRival",
+                "ZzSentinelPitch",
+            )
+        }
+
+    @Test
+    fun `updateMatch does not send the opponent or the location to analytics or crash logs`() =
+        runTest(testDispatcher) {
+            // Given
+            val matchId = "42"
+            val existingMatch = Match(
+                id = matchId,
+                teamName = "ZzSentinelTeam",
+                opponent = "ZzSentinelRival",
+                location = "ZzSentinelPitch",
+                periodType = PeriodType.HALF_TIME,
+                captainId = "1",
+            )
+            coEvery { getMatchByIdUseCase.invoke(matchId) } returns flowOf(existingMatch)
+            viewModel = createViewModel(matchId)
+            advanceUntilIdle()
+
+            // When
+            viewModel.updateMatch()
+            advanceUntilIdle()
+
+            // Then
+            verify { analyticsTracker.logEvent(AnalyticsEvent.MATCH_UPDATED, any()) }
+            TelemetryCapture.assertNoSentinelSent(
+                analyticsTracker,
+                crashReporter,
+                "ZzSentinelTeam",
+                "ZzSentinelRival",
+                "ZzSentinelPitch",
+            )
+        }
 
     // ── updateMatch ───────────────────────────────────────────────────────────
 

@@ -351,9 +351,7 @@ class PlayerWizardViewModel(
         return try {
             val isNewPlayer = player.id.isEmpty()
 
-            crashReporter.log(
-                "Saving player via wizard: ${player.displayName}, isNew: $isNewPlayer",
-            )
+            crashReporter.log("Saving player via wizard, isNew: $isNewPlayer")
 
             if (isNewPlayer) {
                 addPlayerUseCase.invoke(player)
@@ -361,7 +359,6 @@ class PlayerWizardViewModel(
                 analyticsTracker.logEvent(
                     AnalyticsEvent.PLAYER_CREATED,
                     mapOf(
-                        AnalyticsParam.PLAYER_NAME to player.displayName,
                         AnalyticsParam.PLAYER_NUMBER to player.number.toString(),
                         AnalyticsParam.WIZARD_TYPE to "player_wizard",
                     ),

@@ -145,7 +145,6 @@ class CreateClubViewModelTest {
                 AnalyticsEvent.CLUB_CREATED,
                 mapOf(
                     AnalyticsParam.CLUB_ID to expectedClub.id,
-                    AnalyticsParam.CLUB_NAME to expectedClub.name,
                 ),
             )
         }
@@ -189,9 +188,41 @@ class CreateClubViewModelTest {
         verify {
             analyticsTracker.logEvent(
                 AnalyticsEvent.CLUB_CREATION_ERROR,
-                mapOf(AnalyticsParam.ERROR_MESSAGE to errorMessage),
+                mapOf(AnalyticsParam.ERROR_TYPE to "Exception"),
             )
         }
+    }
+
+    @Test
+    fun `createClub does not send the club name to analytics on success`() = runTest {
+        val clubName = "ZzSentinelClub"
+        val createdClub = Club(id = "club123", ownerId = "user123", name = clubName, invitationCode = "ABC12345")
+        viewModel.onClubNameChanged(clubName)
+        coEvery { createClubUseCase(clubName) } returns createdClub
+
+        viewModel.createClub()
+        advanceUntilIdle()
+
+        verify { analyticsTracker.logEvent(AnalyticsEvent.CLUB_CREATED, any()) }
+        TelemetryCapture.assertNoSentinelSent(analyticsTracker, null, clubName, "ABC12345")
+    }
+
+    @Test
+    fun `createClub does not send the error message to analytics on failure`() = runTest {
+        val clubName = "ZzSentinelClub"
+        viewModel.onClubNameChanged(clubName)
+        coEvery { createClubUseCase(clubName) } throws IllegalStateException("Invalid data in $clubName")
+
+        viewModel.createClub()
+        advanceUntilIdle()
+
+        verify {
+            analyticsTracker.logEvent(
+                AnalyticsEvent.CLUB_CREATION_ERROR,
+                mapOf(AnalyticsParam.ERROR_TYPE to "IllegalStateException"),
+            )
+        }
+        TelemetryCapture.assertNoSentinelSent(analyticsTracker, null, clubName)
     }
 
     @Test
