@@ -19,14 +19,19 @@ describe('team data written by its coach', () => {
     for (const [col, build] of Object.entries(TEAM_SCOPED)) {
       world[`${col}/existingA`] = build('existingA', 'teamA');
     }
+    // The match the builders point to belongs to teamA.
+    world['matches/m1'] = match('m1', 'teamA');
     await seed(env, world);
   });
   after(async () => { await env.cleanup(); });
 
   for (const [col, build] of Object.entries(TEAM_SCOPED)) {
+    // A player time id is teamId_playerId; the builder's player is p1.
+    const newId = col === 'playerTimes' ? 'teamA_p1' : 'new1';
+
     describe(col, () => {
       it('coach creates a document for their team', async () => {
-        await assertSucceeds(setDoc(doc(dbAs(env, U.coachA), `${col}/new1`), build('new1', 'teamA')));
+        await assertSucceeds(setDoc(doc(dbAs(env, U.coachA), `${col}/${newId}`), build(newId, 'teamA')));
       });
 
       it('coach rewrites an existing document of their team keeping teamId', async () => {
@@ -34,11 +39,11 @@ describe('team data written by its coach', () => {
       });
 
       it('denies creating a document for a team the user does not coach', async () => {
-        await assertFails(setDoc(doc(dbAs(env, U.coachB), `${col}/new1`), build('new1', 'teamA')));
+        await assertFails(setDoc(doc(dbAs(env, U.coachB), `${col}/${newId}`), build(newId, 'teamA')));
       });
 
       it('denies writes by a signed-in user without team', async () => {
-        await assertFails(setDoc(doc(dbAs(env, U.outsider), `${col}/new1`), build('new1', 'teamA')));
+        await assertFails(setDoc(doc(dbAs(env, U.outsider), `${col}/${newId}`), build(newId, 'teamA')));
       });
     });
   }

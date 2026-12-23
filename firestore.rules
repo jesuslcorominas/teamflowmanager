@@ -73,6 +73,18 @@ service cloud.firestore {
       return isAuthenticated() && (resource == null || canReadTeam(resource.data.teamId));
     }
 
+    // Match data is created for a match of the same team. In a commitOperation batch every
+    // document points to the same match, so the batch reads it once.
+    function matchBelongsToTeam(data) {
+      return data.matchId is string &&
+        get(/databases/$(database)/documents/matches/$(data.matchId)).data.teamId == data.teamId;
+    }
+
+    // Match data stays attached to the match it was created for.
+    function matchIdUnchanged() {
+      return request.resource.data.get('matchId', null) == resource.data.get('matchId', null);
+    }
+
     // Updates keep a team-scoped document in its current team, and only that team's coach
     // makes them. Documents without teamId cannot be updated from the client.
     function isCoachOfCurrentTeam() {
@@ -230,32 +242,42 @@ service cloud.firestore {
       }
 
       allow read: if isAuthenticated() && (resource == null || canReadOperation());
-      allow create: if userIsTeamOwner(request.resource.data.teamId);
-      allow update: if isCoachOfCurrentTeam();
+      allow create: if userIsTeamOwner(request.resource.data.teamId) &&
+        matchBelongsToTeam(request.resource.data);
+      allow update: if isCoachOfCurrentTeam() && matchIdUnchanged();
     }
 
     match /goals/{docId} {
       allow read: if canReadTeamDocument();
-      allow create: if userIsTeamOwner(request.resource.data.teamId);
-      allow update: if isCoachOfCurrentTeam();
+      allow create: if userIsTeamOwner(request.resource.data.teamId) &&
+        matchBelongsToTeam(request.resource.data);
+      allow update: if isCoachOfCurrentTeam() && matchIdUnchanged();
     }
 
     match /substitutions/{docId} {
       allow read: if canReadTeamDocument();
-      allow create: if userIsTeamOwner(request.resource.data.teamId);
-      allow update: if isCoachOfCurrentTeam();
+      allow create: if userIsTeamOwner(request.resource.data.teamId) &&
+        matchBelongsToTeam(request.resource.data);
+      allow update: if isCoachOfCurrentTeam() && matchIdUnchanged();
     }
 
     match /playerTimeHistory/{docId} {
       allow read: if canReadTeamDocument();
-      allow create: if userIsTeamOwner(request.resource.data.teamId);
-      allow update: if isCoachOfCurrentTeam();
+      allow create: if userIsTeamOwner(request.resource.data.teamId) &&
+        matchBelongsToTeam(request.resource.data);
+      allow update: if isCoachOfCurrentTeam() && matchIdUnchanged();
     }
 
-    // Documents are keyed by player; an existing doc keeps its teamId.
+    // An existing doc keeps its teamId.
     match /playerTimes/{docId} {
       allow read: if canReadTeamDocument();
-      allow create: if userIsTeamOwner(request.resource.data.teamId);
+      // One document per team and player. Released app versions still create player_<playerId>.
+      allow create: if userIsTeamOwner(request.resource.data.teamId) &&
+        matchBelongsToTeam(request.resource.data) &&
+        request.resource.data.playerId is string && (
+          docId == request.resource.data.teamId + '_' + request.resource.data.playerId ||
+          docId == 'player_' + request.resource.data.playerId
+        );
       allow update: if isCoachOfCurrentTeam();
       allow delete: if userIsTeamOwner(resource.data.teamId);
     }
