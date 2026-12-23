@@ -16,6 +16,10 @@ admin.initializeApp();
 // and notification handlers.
 exports.deleteAccount = require('./accountDeletion').deleteAccount;
 
+// Joining a club with its invitation code: the server checks the code and writes
+// the membership, so clients never read clubs they do not belong to.
+exports.joinClub = require('./joinClub').joinClub;
+
 /**
  * Generate a short link for team invitation.
  *

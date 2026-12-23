@@ -1,6 +1,7 @@
 name: Firestore Rules Tests
 
-# Runs the security rules test suite (firestore-tests/) against the local Firestore emulator.
+# Runs the security rules test suite (firestore-tests/) against the local Firestore emulator,
+# together with the tests of the club join function (firebase-functions/joinClubCore.js).
 # It never talks to a real Firebase project: the suite uses a demo-* project id, needs no
 # secrets and deploys nothing. Publishing the rules is firestore-rules.yml's job.
 #
@@ -13,6 +14,7 @@ on:
     paths:
       - 'firestore.rules'
       - 'firestore-tests/**'
+      - 'firebase-functions/joinClub*.js'
       - '.github/workflows/firestore-rules-tests.yml'
 
 permissions:
