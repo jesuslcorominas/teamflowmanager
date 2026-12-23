@@ -114,6 +114,73 @@ describe('fcmTokens', () => {
     });
   });
 
+  describe('document fields', () => {
+    // A token shaped like the ones FCM issues: <instance id>:<base64url payload>.
+    const FCM_TOKEN = `cXyZ0123abcd:APA91b${'Ab_9-'.repeat(28)}`;
+    const ref = (db, token) => doc(db, `fcmTokens/${tokenId(ALICE, token)}`);
+
+    it('accepts the document the app writes, with and without a club topic', async () => {
+      const db = dbAs(env, ALICE);
+      await assertSucceeds(setDoc(ref(db, FCM_TOKEN), tokenDoc(ALICE, FCM_TOKEN)));
+      await assertSucceeds(setDoc(ref(db, FCM_TOKEN), tokenDoc(ALICE, FCM_TOKEN, null)));
+    });
+
+    it('accepts a document with only userId and token', async () => {
+      await assertSucceeds(setDoc(ref(dbAs(env, ALICE), FCM_TOKEN), { userId: ALICE, token: FCM_TOKEN }));
+    });
+
+    it('accepts a token shorter than 16 characters with the whole token in the id', async () => {
+      const shortToken = 'short_token';
+      await assertSucceeds(setDoc(ref(dbAs(env, ALICE), shortToken), tokenDoc(ALICE, shortToken)));
+    });
+
+    it('the document id must end with the last 16 characters of its token', async () => {
+      const db = dbAs(env, ALICE);
+      await assertFails(setDoc(doc(db, aliceOwn), tokenDoc(ALICE, FCM_TOKEN)));
+      await assertFails(setDoc(doc(db, `fcmTokens/${ALICE}_${FCM_TOKEN.slice(-15)}`), tokenDoc(ALICE, FCM_TOKEN)));
+    });
+
+    it('rejects fields the app does not write', async () => {
+      await assertFails(setDoc(ref(dbAs(env, ALICE), FCM_TOKEN), { ...tokenDoc(ALICE, FCM_TOKEN), extra: true }));
+    });
+
+    it('rejects a document without a token', async () => {
+      const db = dbAs(env, ALICE);
+      const { token, ...withoutToken } = tokenDoc(ALICE, FCM_TOKEN);
+      await assertFails(setDoc(ref(db, FCM_TOKEN), withoutToken));
+      await assertFails(setDoc(doc(db, `fcmTokens/${ALICE}_`), tokenDoc(ALICE, '')));
+    });
+
+    it('the token is a string of at most 4096 characters', async () => {
+      const db = dbAs(env, ALICE);
+      const longToken = 'a'.repeat(4097);
+      await assertFails(setDoc(ref(db, longToken), tokenDoc(ALICE, longToken)));
+      const maxToken = 'a'.repeat(4096);
+      await assertSucceeds(setDoc(ref(db, maxToken), tokenDoc(ALICE, maxToken)));
+      await assertFails(setDoc(doc(db, `fcmTokens/${ALICE}_1234567890123456`), {
+        userId: ALICE, token: 1234567890123456,
+      }));
+    });
+
+    it('platform, topic and updatedAt keep their types', async () => {
+      const db = dbAs(env, ALICE);
+      const base = tokenDoc(ALICE, FCM_TOKEN);
+      await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, platform: 1 }));
+      await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, platform: 'p'.repeat(17) }));
+      await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, topic: 7 }));
+      await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, topic: `club_${'c'.repeat(136)}` }));
+      await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, updatedAt: '1760000000000' }));
+      await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, updatedAt: 1.5 }));
+    });
+
+    it('an update keeps the document valid', async () => {
+      const db = dbAs(env, ALICE);
+      await assertSucceeds(setDoc(ref(db, FCM_TOKEN), tokenDoc(ALICE, FCM_TOKEN)));
+      await assertFails(setDoc(ref(db, FCM_TOKEN), { ...tokenDoc(ALICE, FCM_TOKEN), extra: true }));
+      await assertFails(setDoc(ref(db, FCM_TOKEN), tokenDoc(ALICE, `${FCM_TOKEN}x`)));
+    });
+  });
+
   describe('signed out', () => {
     it('reads and writes nothing', async () => {
       const db = env.unauthenticatedContext().firestore();
