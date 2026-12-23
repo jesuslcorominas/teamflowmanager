@@ -54,7 +54,9 @@ import teamflowmanager.shared_ui.generated.resources.invitation_code_label
 import teamflowmanager.shared_ui.generated.resources.join_club_button
 import teamflowmanager.shared_ui.generated.resources.join_club_continue
 import teamflowmanager.shared_ui.generated.resources.join_club_error
+import teamflowmanager.shared_ui.generated.resources.join_club_error_already_member
 import teamflowmanager.shared_ui.generated.resources.join_club_error_not_found
+import teamflowmanager.shared_ui.generated.resources.join_club_error_too_many_attempts
 import teamflowmanager.shared_ui.generated.resources.join_club_redirecting
 import teamflowmanager.shared_ui.generated.resources.join_club_subtitle
 import teamflowmanager.shared_ui.generated.resources.join_club_success_message
@@ -75,6 +77,8 @@ fun JoinClubScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val genericErrorMessage = stringResource(Res.string.join_club_error)
     val clubNotFoundMessage = stringResource(Res.string.join_club_error_not_found)
+    val alreadyMemberMessage = stringResource(Res.string.join_club_error_already_member)
+    val tooManyAttemptsMessage = stringResource(Res.string.join_club_error_too_many_attempts)
 
     LaunchedEffect(uiState) {
         when (val state = uiState) {
@@ -88,6 +92,8 @@ fun JoinClubScreen(
                 snackbarHostState.showSnackbar(
                     when (state.error) {
                         JoinClubError.CLUB_NOT_FOUND -> clubNotFoundMessage
+                        JoinClubError.ALREADY_MEMBER -> alreadyMemberMessage
+                        JoinClubError.TOO_MANY_ATTEMPTS -> tooManyAttemptsMessage
                         JoinClubError.GENERIC -> genericErrorMessage
                     },
                 )

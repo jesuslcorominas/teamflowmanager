@@ -95,6 +95,7 @@ Siempre, pase lo que pase con el club:
 - `clubMembers` donde `userId == uid`
 - `clubs/{clubId}/notificationPreferences/{uid}` de cada club al que pertenecía
 - `fcmTokens` donde `userId == uid`
+- `joinClubAttempts/{uid}`, el contador de intentos de la función de alta en club
 - El prefijo `users/{uid}/` de Firebase Storage
 - La cuenta de Firebase Auth (`admin.auth().deleteUser`), **lo último**: una vez borrada no hay
   forma de reintentar un paso fallido

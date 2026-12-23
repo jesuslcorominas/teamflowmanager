@@ -22,13 +22,6 @@ interface ClubDataSource {
         currentUserEmail: String,
     ): Club
 
-    /**
-     * Get a club by its invitation code.
-     * @param invitationCode The invitation code to search for
-     * @return The club if found, null otherwise
-     */
-    suspend fun getClubByInvitationCode(invitationCode: String): Club?
-
     suspend fun getClubById(id: String): Club?
 
     suspend fun regenerateInvitationCode(id: String): String

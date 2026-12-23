@@ -1,6 +1,7 @@
 package com.jesuslcorominas.teamflowmanager.usecase.repository
 
 import com.jesuslcorominas.teamflowmanager.domain.model.Club
+import com.jesuslcorominas.teamflowmanager.domain.model.ClubJoin
 
 interface ClubRepository {
     /**
@@ -16,11 +17,12 @@ interface ClubRepository {
     ): Club
 
     /**
-     * Get a club by its invitation code.
-     * @param invitationCode The invitation code to search for
-     * @return The club if found, null otherwise
+     * Join a club with its invitation code. The server checks the code, decides the role
+     * and links the user's team without club, if any.
+     * @param invitationCode The invitation code typed by the user
+     * @return The club joined, the resulting roles and the linked team, if any
      */
-    suspend fun getClubByInvitationCode(invitationCode: String): Club?
+    suspend fun joinClubByInvitationCode(invitationCode: String): ClubJoin
 
     suspend fun getClubById(id: String): Club?
 
