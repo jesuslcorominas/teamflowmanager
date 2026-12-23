@@ -11,14 +11,10 @@ fun playerTimeDocumentId(
 ): String = "${teamId}_$playerId"
 
 /**
- * Id that app versions before [playerTimeDocumentId] used. Those documents are still read, so a
- * match in progress while the app updates keeps its times, but never written.
- */
-fun legacyPlayerTimeDocumentId(playerId: String): String = "player_$playerId"
-
-/**
- * Keeps one player time per player when both the current and the legacy document exist,
- * preferring the one with the current id. Order follows the first appearance of each player.
+ * Keeps one player time per player, preferring the document with the [playerTimeDocumentId] id.
+ * App versions before it wrote `player_<playerId>`; reads by team still return those documents,
+ * so a match in progress while the app updates keeps its times. Order follows the first
+ * appearance of each player.
  *
  * @param documents pairs of document id and parsed player time.
  */

@@ -16,11 +16,6 @@ class PlayerTimeDocumentIdsTest {
     }
 
     @Test
-    fun `legacy document id prefixes the player`() {
-        assertEquals("player_p1", legacyPlayerTimeDocumentId("p1"))
-    }
-
-    @Test
     fun `keeps the current document when the legacy one also exists`() {
         val result =
             keepOnePlayerTimePerPlayer(
