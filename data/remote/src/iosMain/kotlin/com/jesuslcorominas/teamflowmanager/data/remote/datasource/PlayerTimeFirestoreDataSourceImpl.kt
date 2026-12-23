@@ -2,7 +2,9 @@ package com.jesuslcorominas.teamflowmanager.data.remote.datasource
 
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.PlayerTimeDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.PlayerTimeFirestoreModel
+import com.jesuslcorominas.teamflowmanager.data.remote.firestore.keepOnePlayerTimePerPlayer
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.parsePlayerTimeDocument
+import com.jesuslcorominas.teamflowmanager.data.remote.firestore.playerTimeDocumentId
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.rawData
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.toDomain
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.toFirestoreModel
@@ -56,20 +58,23 @@ class PlayerTimeFirestoreDataSourceImpl(
                 emit(null)
                 return@flow
             }
-            val docId = "player_$playerId"
+            // A query instead of a document read, so a document with the legacy id is found too.
             val snapshots =
                 firestore.collection(PLAYER_TIMES_COLLECTION)
-                    .document(docId)
+                    .where { "teamId" equalTo teamDocId }
+                    .where { "playerId" equalTo playerId }
                     .snapshots
             emitAll(
-                snapshots.map { doc ->
-                    if (!doc.exists) return@map null
-                    try {
-                        val model = doc.data<PlayerTimeFirestoreModel>()
-                        if (model.teamId != teamDocId) null else model.toDomain()
-                    } catch (_: Exception) {
-                        null
-                    }
+                snapshots.map { qs ->
+                    val documents =
+                        qs.documents.mapNotNull { doc ->
+                            try {
+                                doc.id to doc.data<PlayerTimeFirestoreModel>().toDomain()
+                            } catch (_: Exception) {
+                                null
+                            }
+                        }
+                    keepOnePlayerTimePerPlayer(teamDocId, documents).firstOrNull()
                 }.catch { e ->
                     if (e is FirebaseFirestoreException) emit(null) else throw e
                 },
@@ -118,14 +123,16 @@ class PlayerTimeFirestoreDataSourceImpl(
                     .where { "matchId" equalTo matchId }
                     .snapshots
                     .map { qs ->
-                        qs.documents.mapNotNull { doc ->
-                            try {
-                                parsePlayerTimeDocument(doc.rawData(), matchId)
-                            } catch (e: Exception) {
-                                logFirestoreRead("PlayerTime", "parse failed for doc ${doc.id}", e)
-                                null
+                        val documents =
+                            qs.documents.mapNotNull { doc ->
+                                try {
+                                    parsePlayerTimeDocument(doc.rawData(), matchId)?.let { doc.id to it }
+                                } catch (e: Exception) {
+                                    logFirestoreRead("PlayerTime", "parse failed for doc ${doc.id}", e)
+                                    null
+                                }
                             }
-                        }
+                        keepOnePlayerTimePerPlayer(teamDocId, documents)
                     }.catch { e ->
                         logFirestoreRead("PlayerTime", "query failed", e)
                         if (e is FirebaseFirestoreException) emit(emptyList()) else throw e
@@ -137,7 +144,7 @@ class PlayerTimeFirestoreDataSourceImpl(
         val teamDocId =
             getTeamDocumentId()
                 ?: throw IllegalStateException("Team must exist to upsert player time")
-        val docId = "player_${playerTime.playerId}"
+        val docId = playerTimeDocumentId(teamDocId, playerTime.playerId)
         val model = playerTime.toFirestoreModel().copy(teamId = teamDocId)
         try {
             firestore.collection(PLAYER_TIMES_COLLECTION).document(docId).set(model)
@@ -156,7 +163,7 @@ class PlayerTimeFirestoreDataSourceImpl(
         try {
             val batch = firestore.batch()
             playerTimes.forEach { playerTime ->
-                val docId = "player_${playerTime.playerId}"
+                val docId = playerTimeDocumentId(teamDocId, playerTime.playerId)
                 val model = playerTime.toFirestoreModel().copy(teamId = teamDocId)
                 val docRef = firestore.collection(PLAYER_TIMES_COLLECTION).document(docId)
                 batch.set(docRef, model)
