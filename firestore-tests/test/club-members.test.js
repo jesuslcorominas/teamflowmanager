@@ -1,6 +1,6 @@
 'use strict';
 
-// Club membership documents: id, roles on self-join and immutable identity fields.
+// Club membership documents: who creates them, their id and immutable identity fields.
 
 const { describe, it, before, beforeEach, after } = require('node:test');
 const { doc, setDoc, updateDoc } = require('firebase/firestore');
@@ -17,15 +17,15 @@ describe('clubMembers', () => {
   });
   after(async () => { await env.cleanup(); });
 
-  describe('self-join accepts only Coach or Staff', () => {
+  describe('a user cannot create their own membership', () => {
     const join = (roles) => setDoc(
       doc(dbAs(env, 'joiner'), 'clubMembers/joiner_club1'),
       { ...member('joiner', 'club1', []), roles },
     );
 
-    it('allows Coach', async () => { await assertSucceeds(join(['Coach'])); });
-    it('allows Staff', async () => { await assertSucceeds(join(['Staff'])); });
-    it('allows Coach and Staff together', async () => { await assertSucceeds(join(['Coach', 'Staff'])); });
+    it('rejects Coach', async () => { await assertFails(join(['Coach'])); });
+    it('rejects Staff', async () => { await assertFails(join(['Staff'])); });
+    it('rejects Coach and Staff together', async () => { await assertFails(join(['Coach', 'Staff'])); });
     it('rejects Presidente', async () => { await assertFails(join(['Presidente'])); });
     it('rejects Presidente mixed with Coach', async () => { await assertFails(join(['Coach', 'Presidente'])); });
     it('rejects an unknown role', async () => { await assertFails(join(['Admin'])); });
