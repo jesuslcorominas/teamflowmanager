@@ -13,6 +13,7 @@
 
 const { onRequest } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
+const { deleteJoinAttempts } = require('./joinClubCore');
 
 // Firestore caps a batch at 500 writes. Stay under it with room to spare so a
 // chunk that grows by a document or two cannot push a batch over the limit.
@@ -190,6 +191,9 @@ async function deleteAccountCascade(uid) {
 
   const tokens = await db.collection('fcmTokens').where('userId', '==', uid).get();
   await deleteDocs(db, tokens.docs);
+
+  // Attempt counter of the club join function.
+  await deleteJoinAttempts(db, uid);
 
   await db.recursiveDelete(db.collection('users').doc(uid));
 
