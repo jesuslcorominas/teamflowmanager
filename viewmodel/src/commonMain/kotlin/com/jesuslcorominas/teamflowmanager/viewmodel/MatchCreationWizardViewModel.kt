@@ -425,7 +425,7 @@ class MatchCreationWizardViewModel(
         _uiState.value = MatchCreationWizardUiState.Saving
         viewModelScope.launch {
             try {
-                crashReporter.log("Creating match via wizard: ${skeletonMatch.opponent}")
+                crashReporter.log("Creating match via wizard")
                 createMatch.invoke(skeletonMatch)
 
                 analyticsTracker.logEvent(

@@ -1,5 +1,7 @@
 package com.jesuslcorominas.teamflowmanager.viewmodel
 
+import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsEvent
+import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.model.Club
 import com.jesuslcorominas.teamflowmanager.domain.model.ClubMember
@@ -16,6 +18,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -234,6 +237,69 @@ class JoinClubViewModelTest {
     }
 
     @Test
+    fun `joinClub does not send the club name, the team name or the code to analytics`() = runTest {
+        val code = SENTINEL_CODE
+        val club = Club(id = "club-1", ownerId = "owner", name = "ZzSentinelClub", invitationCode = code)
+        val orphanTeam = Team(
+            id = "5",
+            name = "ZzSentinelTeam",
+            coachName = "Coach",
+            delegateName = "Delegate",
+            teamType = TeamType.FOOTBALL_5,
+        )
+        val clubMember = ClubMember(
+            id = "1",
+            userId = "user1",
+            name = "User",
+            email = "user@test.com",
+            clubId = "club-1",
+            roles = listOf("Coach"),
+        )
+        val result = JoinClubResult(club = club, orphanTeam = orphanTeam, clubMember = clubMember)
+        coEvery { joinClubByCodeUseCase.invoke(code) } returns result
+        viewModel.onInvitationCodeChanged(code)
+
+        viewModel.joinClub()
+        advanceUntilIdle()
+
+        verify {
+            analyticsTracker.logEvent(
+                AnalyticsEvent.CLUB_JOINED,
+                mapOf(
+                    AnalyticsParam.CLUB_ID to "club-1",
+                    AnalyticsParam.HAS_ORPHAN_TEAM to "true",
+                ),
+            )
+            analyticsTracker.logEvent(
+                AnalyticsEvent.ORPHAN_TEAM_LINKED,
+                mapOf(
+                    AnalyticsParam.TEAM_ID to "5",
+                    AnalyticsParam.CLUB_ID to "club-1",
+                ),
+            )
+        }
+        TelemetryCapture.assertNoSentinelSent(analyticsTracker, null, "ZzSentinelClub", "ZzSentinelTeam", code)
+    }
+
+    @Test
+    fun `joinClub failure sends the exception type instead of the message or the code`() = runTest {
+        val code = SENTINEL_CODE
+        coEvery { joinClubByCodeUseCase.invoke(code) } throws ClubNotFoundException(code)
+        viewModel.onInvitationCodeChanged(code)
+
+        viewModel.joinClub()
+        advanceUntilIdle()
+
+        verify {
+            analyticsTracker.logEvent(
+                AnalyticsEvent.CLUB_JOIN_ERROR,
+                mapOf(AnalyticsParam.ERROR_TYPE to "ClubNotFoundException"),
+            )
+        }
+        TelemetryCapture.assertNoSentinelSent(analyticsTracker, null, code)
+    }
+
+    @Test
     fun `resetState should return to Idle`() = runTest {
         val code = "ABC123"
         coEvery { joinClubByCodeUseCase.invoke(code) } throws Exception("Error")
@@ -300,5 +366,9 @@ class JoinClubViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 0) { syncFcmTokenUseCase(any(), any(), any()) }
+    }
+
+    private companion object {
+        const val SENTINEL_CODE = "ZZSENTNL"
     }
 }

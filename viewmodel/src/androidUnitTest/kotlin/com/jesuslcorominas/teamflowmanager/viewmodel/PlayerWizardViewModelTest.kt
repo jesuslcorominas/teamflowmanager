@@ -1,5 +1,7 @@
 package com.jesuslcorominas.teamflowmanager.viewmodel
 
+import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsEvent
+import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.analytics.CrashReporter
 import com.jesuslcorominas.teamflowmanager.domain.model.Match
@@ -22,6 +24,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -840,4 +843,61 @@ class PlayerWizardViewModelTest {
             assertTrue(saved)
             coVerify { removePlayerAsCaptainUseCase.invoke(any()) }
         }
+
+    // --- Telemetry privacy ---
+
+    @Test
+    fun `saving a new player does not send the player names to analytics or crash logs`() =
+        runTest(testDispatcher) {
+            // Given
+            coEvery { getCaptainPlayerUseCase.invoke() } returns null
+            val viewModel = createViewModelForCreate()
+            viewModel.setPlayerData("ZzSentinelFirst", "ZzSentinelLast", "ZzSentinelJersey", "10", false)
+            viewModel.setPositions(listOf(Position.Forward))
+
+            // When
+            viewModel.savePlayer { }
+            advanceUntilIdle()
+
+            // Then
+            verify {
+                analyticsTracker.logEvent(
+                    AnalyticsEvent.PLAYER_CREATED,
+                    mapOf(
+                        AnalyticsParam.PLAYER_NUMBER to "10",
+                        AnalyticsParam.WIZARD_TYPE to "player_wizard",
+                    ),
+                )
+            }
+            TelemetryCapture.assertNoSentinelSent(analyticsTracker, crashReporter, *PLAYER_SENTINELS)
+        }
+
+    @Test
+    fun `saving an edited player does not send the player names to analytics or crash logs`() =
+        runTest(testDispatcher) {
+            // Given
+            val player =
+                makePlayer(
+                    id = "5",
+                    firstName = "ZzSentinelFirst",
+                    lastName = "ZzSentinelLast",
+                    jerseyName = "ZzSentinelJersey",
+                )
+            coEvery { getPlayerByIdUseCase.invoke("5") } returns player
+            coEvery { getCaptainPlayerUseCase.invoke() } returns null
+            val viewModel = createViewModelForEdit("5")
+            advanceUntilIdle()
+
+            // When
+            viewModel.savePlayer { }
+            advanceUntilIdle()
+
+            // Then
+            verify { analyticsTracker.logEvent(AnalyticsEvent.PLAYER_UPDATED, any()) }
+            TelemetryCapture.assertNoSentinelSent(analyticsTracker, crashReporter, *PLAYER_SENTINELS)
+        }
+
+    private companion object {
+        val PLAYER_SENTINELS = arrayOf("ZzSentinelFirst", "ZzSentinelLast", "ZzSentinelJersey")
+    }
 }

@@ -116,12 +116,7 @@ class TeamViewModel(
                 createTeam.invoke(team)
 
                 // Track team creation event
-                analyticsTracker.logEvent(
-                    AnalyticsEvent.TEAM_CREATED,
-                    mapOf(
-                        AnalyticsParam.TEAM_NAME to team.name,
-                    ),
-                )
+                analyticsTracker.logEvent(AnalyticsEvent.TEAM_CREATED)
 
                 onSuccess()
             } catch (e: Exception) {
