@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsEvent
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
+import com.jesuslcorominas.teamflowmanager.domain.model.ClubAlreadyMemberException
 import com.jesuslcorominas.teamflowmanager.domain.model.ClubNotFoundException
+import com.jesuslcorominas.teamflowmanager.domain.model.TooManyJoinAttemptsException
 import com.jesuslcorominas.teamflowmanager.domain.usecase.GetCurrentUserUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.IsNotificationPermissionGrantedUseCase
 import com.jesuslcorominas.teamflowmanager.domain.usecase.JoinClubByCodeUseCase
@@ -27,6 +29,8 @@ enum class InvitationCodeError {
 /** Why joining failed, so the screen can show a translated message. */
 enum class JoinClubError {
     CLUB_NOT_FOUND,
+    ALREADY_MEMBER,
+    TOO_MANY_ATTEMPTS,
     GENERIC,
 }
 
@@ -125,7 +129,13 @@ class JoinClubViewModel(
                         AnalyticsParam.ERROR_TYPE to (e::class.simpleName ?: "Unknown"),
                     ),
                 )
-                val error = if (e is ClubNotFoundException) JoinClubError.CLUB_NOT_FOUND else JoinClubError.GENERIC
+                val error =
+                    when (e) {
+                        is ClubNotFoundException -> JoinClubError.CLUB_NOT_FOUND
+                        is ClubAlreadyMemberException -> JoinClubError.ALREADY_MEMBER
+                        is TooManyJoinAttemptsException -> JoinClubError.TOO_MANY_ATTEMPTS
+                        else -> JoinClubError.GENERIC
+                    }
                 _uiState.value = UiState.Error(e.message ?: "Failed to join club", error)
             }
         }

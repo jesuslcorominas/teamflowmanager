@@ -5,7 +5,9 @@ import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsParam
 import com.jesuslcorominas.teamflowmanager.domain.analytics.AnalyticsTracker
 import com.jesuslcorominas.teamflowmanager.domain.model.Club
 import com.jesuslcorominas.teamflowmanager.domain.model.ClubMember
+import com.jesuslcorominas.teamflowmanager.domain.model.ClubAlreadyMemberException
 import com.jesuslcorominas.teamflowmanager.domain.model.ClubNotFoundException
+import com.jesuslcorominas.teamflowmanager.domain.model.TooManyJoinAttemptsException
 import com.jesuslcorominas.teamflowmanager.domain.model.Team
 import com.jesuslcorominas.teamflowmanager.domain.model.TeamType
 import com.jesuslcorominas.teamflowmanager.domain.model.User
@@ -199,6 +201,32 @@ class JoinClubViewModelTest {
 
         val state = viewModel.uiState.value as JoinClubViewModel.UiState.Error
         assertEquals(JoinClubError.CLUB_NOT_FOUND, state.error)
+    }
+
+    @Test
+    fun `joinClub should set ALREADY_MEMBER error when the user already belongs to the club`() = runTest {
+        val code = "QWERTY"
+        coEvery { joinClubByCodeUseCase.invoke(code) } throws ClubAlreadyMemberException()
+        viewModel.onInvitationCodeChanged(code)
+
+        viewModel.joinClub()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as JoinClubViewModel.UiState.Error
+        assertEquals(JoinClubError.ALREADY_MEMBER, state.error)
+    }
+
+    @Test
+    fun `joinClub should set TOO_MANY_ATTEMPTS error when joining is blocked for a while`() = runTest {
+        val code = "QWERTY"
+        coEvery { joinClubByCodeUseCase.invoke(code) } throws TooManyJoinAttemptsException()
+        viewModel.onInvitationCodeChanged(code)
+
+        viewModel.joinClub()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as JoinClubViewModel.UiState.Error
+        assertEquals(JoinClubError.TOO_MANY_ATTEMPTS, state.error)
     }
 
     @Test

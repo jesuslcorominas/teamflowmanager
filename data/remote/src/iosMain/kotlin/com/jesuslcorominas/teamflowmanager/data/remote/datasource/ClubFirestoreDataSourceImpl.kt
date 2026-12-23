@@ -8,7 +8,6 @@ import com.jesuslcorominas.teamflowmanager.data.remote.util.InvitationCodeGenera
 import com.jesuslcorominas.teamflowmanager.domain.model.Club
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.FirebaseFirestoreException
-import dev.gitlive.firebase.firestore.where
 
 class ClubFirestoreDataSourceImpl(
     private val firestore: FirebaseFirestore,
@@ -62,21 +61,6 @@ class ClubFirestoreDataSourceImpl(
         firestore.collection(CLUB_MEMBERS_COLLECTION).document(clubMemberId).set(clubMemberModel)
 
         return clubModel.toDomain()
-    }
-
-    override suspend fun getClubByInvitationCode(invitationCode: String): Club? {
-        require(invitationCode.isNotBlank()) { "Invitation code cannot be blank" }
-        return try {
-            val snapshot =
-                firestore.collection(CLUBS_COLLECTION)
-                    .where { "invitationCode" equalTo invitationCode }
-                    .limit(1)
-                    .get()
-            val doc = snapshot.documents.firstOrNull() ?: return null
-            doc.data<ClubFirestoreModel>().copy(id = doc.id).toDomain()
-        } catch (e: FirebaseFirestoreException) {
-            null
-        }
     }
 
     override suspend fun getClubById(id: String): Club? {

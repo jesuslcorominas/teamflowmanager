@@ -4,10 +4,7 @@ import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
-import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.QuerySnapshot
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.ClubFirestoreModel
 import com.jesuslcorominas.teamflowmanager.data.remote.util.InvitationCodeGenerator
 import io.mockk.coEvery
@@ -21,7 +18,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -90,18 +86,6 @@ class ClubFirestoreDataSourceImplTest {
         }
     }
 
-    // --- getClubByInvitationCode validation test ---
-
-    @Test
-    fun `givenBlankInvitationCode_whenGetClubByInvitationCode_thenThrowsIllegalArgumentException`() = runTest {
-        try {
-            dataSource.getClubByInvitationCode("")
-            fail("Expected IllegalArgumentException")
-        } catch (e: IllegalArgumentException) {
-            // expected
-        }
-    }
-
     // --- Happy path tests ---
 
     @Test
@@ -135,119 +119,5 @@ class ClubFirestoreDataSourceImplTest {
         assertNotNull(result)
         assertEquals("My Club", result.name)
         assertEquals("ABCD1234", result.invitationCode)
-    }
-
-    @Test
-    fun `givenMatchingCode_whenGetClubByInvitationCode_thenReturnsClub`() = runTest {
-        mockkStatic("kotlinx.coroutines.tasks.TasksKt")
-
-        val clubsCollection = mockk<CollectionReference>()
-        val query = mockk<Query>()
-        val querySnapshot = mockk<QuerySnapshot>()
-        val docSnapshot = mockk<DocumentSnapshot>()
-
-        every { mockFirestore.collection("clubs") } returns clubsCollection
-        every { clubsCollection.whereEqualTo("invitationCode", "ABCD1234") } returns query
-        every { query.limit(1) } returns query
-        val queryTask = mockk<Task<QuerySnapshot>>()
-        every { query.get() } returns queryTask
-        coEvery { queryTask.await() } returns querySnapshot
-        every { querySnapshot.isEmpty } returns false
-        every { querySnapshot.documents } returns listOf(docSnapshot)
-        every { docSnapshot.id } returns "club-doc-id"
-
-        val clubModel = ClubFirestoreModel(
-            id = "club-doc-id",
-            ownerId = "user-123",
-            name = "My Club",
-            invitationCode = "ABCD1234"
-        )
-        every { docSnapshot.toObject(ClubFirestoreModel::class.java) } returns clubModel
-
-        val result = dataSource.getClubByInvitationCode("ABCD1234")
-
-        assertNotNull(result)
-        assertEquals("My Club", result!!.name)
-        assertEquals("ABCD1234", result.invitationCode)
-    }
-
-    @Test
-    fun `givenNoMatchingCode_whenGetClubByInvitationCode_thenReturnsNull`() = runTest {
-        mockkStatic("kotlinx.coroutines.tasks.TasksKt")
-
-        val clubsCollection = mockk<CollectionReference>()
-        val query = mockk<Query>()
-        val querySnapshot = mockk<QuerySnapshot>()
-
-        every { mockFirestore.collection("clubs") } returns clubsCollection
-        every { clubsCollection.whereEqualTo("invitationCode", "XXXXX") } returns query
-        every { query.limit(1) } returns query
-        val queryTask = mockk<Task<QuerySnapshot>>()
-        every { query.get() } returns queryTask
-        coEvery { queryTask.await() } returns querySnapshot
-        every { querySnapshot.isEmpty } returns true
-        every { querySnapshot.documents } returns emptyList()
-
-        val result = dataSource.getClubByInvitationCode("XXXXX")
-
-        assertNull(result)
-    }
-
-    @Test
-    fun `givenNullDeserialization_whenGetClubByInvitationCode_thenReturnsNull`() = runTest {
-        mockkStatic("kotlinx.coroutines.tasks.TasksKt")
-
-        val clubsCollection = mockk<CollectionReference>()
-        val query = mockk<Query>()
-        val querySnapshot = mockk<QuerySnapshot>()
-        val docSnapshot = mockk<DocumentSnapshot>()
-
-        every { mockFirestore.collection("clubs") } returns clubsCollection
-        every { clubsCollection.whereEqualTo("invitationCode", "ABCD1234") } returns query
-        every { query.limit(1) } returns query
-        val queryTask = mockk<Task<QuerySnapshot>>()
-        every { query.get() } returns queryTask
-        coEvery { queryTask.await() } returns querySnapshot
-        every { querySnapshot.isEmpty } returns false
-        every { querySnapshot.documents } returns listOf(docSnapshot)
-        every { docSnapshot.id } returns "club-doc-id"
-        every { docSnapshot.toObject(ClubFirestoreModel::class.java) } returns null
-
-        val result = dataSource.getClubByInvitationCode("ABCD1234")
-
-        assertNull(result)
-    }
-
-    @Test
-    fun `givenDocumentWithEmptyId_whenGetClubByInvitationCode_thenSetsIdFromDocumentId`() = runTest {
-        mockkStatic("kotlinx.coroutines.tasks.TasksKt")
-
-        val clubsCollection = mockk<CollectionReference>()
-        val query = mockk<Query>()
-        val querySnapshot = mockk<QuerySnapshot>()
-        val docSnapshot = mockk<DocumentSnapshot>()
-
-        every { mockFirestore.collection("clubs") } returns clubsCollection
-        every { clubsCollection.whereEqualTo("invitationCode", "ABCD1234") } returns query
-        every { query.limit(1) } returns query
-        val queryTask = mockk<Task<QuerySnapshot>>()
-        every { query.get() } returns queryTask
-        coEvery { queryTask.await() } returns querySnapshot
-        every { querySnapshot.isEmpty } returns false
-        every { querySnapshot.documents } returns listOf(docSnapshot)
-        every { docSnapshot.id } returns "auto-doc-id"
-
-        val clubModel = ClubFirestoreModel(
-            id = "",
-            ownerId = "user-123",
-            name = "My Club",
-            invitationCode = "ABCD1234"
-        )
-        every { docSnapshot.toObject(ClubFirestoreModel::class.java) } returns clubModel
-
-        val result = dataSource.getClubByInvitationCode("ABCD1234")
-
-        assertNotNull(result)
-        assertEquals("auto-doc-id", result!!.id)
     }
 }
