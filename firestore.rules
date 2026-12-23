@@ -390,7 +390,7 @@ service cloud.firestore {
           (!('platform' in data) || (data.platform is string && data.platform.size() <= 16)) &&
           (!('topic' in data) || data.topic == null ||
             (data.topic is string && data.topic.size() <= 140)) &&
-          (!('updatedAt' in data) || data.updatedAt is int);
+          (!('updatedAt' in data) || data.updatedAt is number);
       }
 
       allow create, update: if isAuthenticated() &&

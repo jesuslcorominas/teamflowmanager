@@ -184,7 +184,14 @@ describe('fcmTokens', () => {
       await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, topic: 7 }));
       await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, topic: `club_${'c'.repeat(136)}` }));
       await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, updatedAt: '1760000000000' }));
-      await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, updatedAt: 1.5 }));
+      await assertFails(setDoc(ref(db, FCM_TOKEN), { ...base, updatedAt: true }));
+    });
+
+    it('accepts updatedAt stored as an integer or as a double', async () => {
+      const db = dbAs(env, ALICE);
+      const base = tokenDoc(ALICE, FCM_TOKEN);
+      await assertSucceeds(setDoc(ref(db, FCM_TOKEN), { ...base, updatedAt: 1760000000000 }));
+      await assertSucceeds(setDoc(ref(db, FCM_TOKEN), { ...base, updatedAt: 1760000000000.5 }));
     });
 
     it('an update keeps the document valid', async () => {
