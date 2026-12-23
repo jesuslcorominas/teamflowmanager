@@ -244,7 +244,10 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (resource == null || canReadOperation());
       allow create: if userIsTeamOwner(request.resource.data.teamId) &&
         matchBelongsToTeam(request.resource.data);
-      allow update: if isCoachOfCurrentTeam() && matchIdUnchanged();
+      // The app looks operations up by match, so an operation that points to another team's match
+      // cannot be kept alive either.
+      allow update: if isCoachOfCurrentTeam() && matchIdUnchanged() &&
+        matchBelongsToTeam(request.resource.data);
     }
 
     match /goals/{docId} {

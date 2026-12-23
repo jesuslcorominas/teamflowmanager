@@ -69,6 +69,17 @@ describe('creating match data', () => {
     }
   });
 
+  describe('an operation that points to another team\'s match', () => {
+    beforeEach(async () => {
+      // Written before matches were checked on create.
+      await seed(env, { 'matchOperations/x': matchOperation('x', 'teamB', 'mA', { status: 'IN_PROGRESS' }) });
+    });
+
+    it('cannot be updated by the coach of its team', async () => {
+      await assertFails(updateDoc(doc(dbAs(env, U.coachB), 'matchOperations/x'), { status: 'COMPLETED' }));
+    });
+  });
+
   describe('playerTimes', () => {
     const create = (uid, id, teamId, matchId, playerId) =>
       setDoc(doc(dbAs(env, uid), `playerTimes/${id}`), playerTime(id, teamId, matchId, playerId));
@@ -79,6 +90,12 @@ describe('creating match data', () => {
 
     it('accepts the previous id format player_playerId, kept for released app versions', async () => {
       await assertSucceeds(create(U.coachA, 'player_pA1', 'teamA', 'mA', 'pA1'));
+    });
+
+    // Known limit until released app versions stop using player_<playerId>: the previous format
+    // does not tie the id to a team, so it is accepted for any team's own match.
+    it('accepts the previous id format for any team\'s own match', async () => {
+      await assertSucceeds(create(U.coachB, 'player_pA1', 'teamB', 'mB', 'pA1'));
     });
 
     it('denies an id with another team', async () => {

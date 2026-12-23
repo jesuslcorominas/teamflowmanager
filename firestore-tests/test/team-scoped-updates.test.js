@@ -6,7 +6,7 @@
 const { describe, it, before, beforeEach, after } = require('node:test');
 const { deleteDoc, doc, setDoc, updateDoc } = require('firebase/firestore');
 const {
-  createEnv, seed, dbAs, assertFails, assertSucceeds, team, U, standardWorld, TEAM_SCOPED,
+  createEnv, seed, dbAs, assertFails, assertSucceeds, team, match, U, standardWorld, TEAM_SCOPED,
 } = require('./helpers');
 
 const TWO_TEAM_COACH = 'twoTeamCoach';
@@ -20,6 +20,8 @@ describe('team-scoped updates', () => {
       ...standardWorld(),
       'teams/teamX': team('teamX', { clubId: 'club1', assignedCoachId: TWO_TEAM_COACH }),
       'teams/teamY': team('teamY', { clubId: 'club1', assignedCoachId: TWO_TEAM_COACH }),
+      // The match the builders point to; operations are only updated for a match of their team.
+      'matches/m1': match('m1', 'teamX'),
     };
     for (const [col, build] of Object.entries(TEAM_SCOPED)) {
       world[`${col}/docA`] = build('docA', 'teamA');
