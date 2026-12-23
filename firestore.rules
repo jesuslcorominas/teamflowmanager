@@ -54,6 +54,25 @@ service cloud.firestore {
              exists(/databases/$(database)/documents/clubMembers/$(request.auth.uid + '_' + clubId));
     }
 
+    // A team's data is read by the team's assigned coach and by the presidents of its club.
+    // Queries are accepted when their teamId filter lets this be checked for every result.
+    function isCoachOrPresidentOf(teamData) {
+      return teamData.get('assignedCoachId', null) == request.auth.uid || (
+        teamData.get('clubId', null) != null &&
+        isPresidenteOfClub(teamData.clubId)
+      );
+    }
+
+    function canReadTeam(teamId) {
+      return isAuthenticated() && teamId is string && isCoachOrPresidentOf(getTeam(teamId).data);
+    }
+
+    // Reading a document that does not exist only tells that it does not exist, so the app
+    // gets "not found" instead of a permission error.
+    function canReadTeamDocument() {
+      return isAuthenticated() && (resource == null || canReadTeam(resource.data.teamId));
+    }
+
     // Updates keep a team-scoped document in its current team, and only that team's coach
     // makes them. Documents without teamId cannot be updated from the client.
     function isCoachOfCurrentTeam() {
@@ -125,7 +144,9 @@ service cloud.firestore {
     // =======================================================================
 
     match /teams/{teamId} {
-      allow read: if isAuthenticated();
+      // Read by its assigned coach and by the presidents of its club. This also keeps
+      // pendingCoachEmail to them.
+      allow read: if isAuthenticated() && (resource == null || isCoachOrPresidentOf(resource.data));
 
       // A team is always created active: archiving it is an update, and only for a president.
       allow create: if isAuthenticated() &&
@@ -181,14 +202,14 @@ service cloud.firestore {
     // =======================================================================
 
     match /players/{playerId} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeamDocument();
       allow create: if userIsTeamOwner(request.resource.data.teamId);
       allow update: if isCoachOfCurrentTeam();
       allow delete: if userIsTeamOwner(resource.data.teamId);
     }
 
     match /matches/{matchId} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeamDocument();
       allow create: if userIsTeamOwner(request.resource.data.teamId);
       allow update: if isCoachOfCurrentTeam();
       allow delete: if userIsTeamOwner(resource.data.teamId);
@@ -199,32 +220,41 @@ service cloud.firestore {
     // =======================================================================
 
     match /matchOperations/{operationId} {
-      allow read: if isAuthenticated();
+      // The app looks operations up by match and status, so access goes through the match's team.
+      // If the match no longer exists, the operation's own team decides.
+      function canReadOperation() {
+        let matchPath = /databases/$(database)/documents/matches/$(resource.data.matchId);
+        return exists(matchPath)
+          ? canReadTeam(get(matchPath).data.teamId)
+          : canReadTeam(resource.data.teamId);
+      }
+
+      allow read: if isAuthenticated() && (resource == null || canReadOperation());
       allow create: if userIsTeamOwner(request.resource.data.teamId);
       allow update: if isCoachOfCurrentTeam();
     }
 
     match /goals/{docId} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeamDocument();
       allow create: if userIsTeamOwner(request.resource.data.teamId);
       allow update: if isCoachOfCurrentTeam();
     }
 
     match /substitutions/{docId} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeamDocument();
       allow create: if userIsTeamOwner(request.resource.data.teamId);
       allow update: if isCoachOfCurrentTeam();
     }
 
     match /playerTimeHistory/{docId} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeamDocument();
       allow create: if userIsTeamOwner(request.resource.data.teamId);
       allow update: if isCoachOfCurrentTeam();
     }
 
     // Documents are keyed by player; an existing doc keeps its teamId.
     match /playerTimes/{docId} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeamDocument();
       allow create: if userIsTeamOwner(request.resource.data.teamId);
       allow update: if isCoachOfCurrentTeam();
       allow delete: if userIsTeamOwner(resource.data.teamId);
@@ -235,24 +265,24 @@ service cloud.firestore {
     // =======================================================================
 
     match /teams/{teamId}/teamStats/{statId} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeam(teamId);
       allow create, update, delete: if userIsTeamOwner(teamId);
     }
 
     match /players/{playerId}/playerStats/{statId} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeam(get(/databases/$(database)/documents/players/$(playerId)).data.teamId);
       allow create, update, delete: if userIsTeamOwner(get(/databases/$(database)/documents/players/$(playerId)).data.teamId);
     }
 
     match /matches/{matchId}/matchStats/{statId} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeam(get(/databases/$(database)/documents/matches/$(matchId)).data.teamId);
       allow create, update, delete: if userIsTeamOwner(get(/databases/$(database)/documents/matches/$(matchId)).data.teamId);
     }
 
     // Subcollections of a match only. With rules_version 2 a bare {document=**} also matches
     // the match document itself, which is governed by its own rules above.
     match /matches/{matchId}/{subcollection}/{document=**} {
-      allow read: if isAuthenticated();
+      allow read: if canReadTeam(get(/databases/$(database)/documents/matches/$(matchId)).data.teamId);
       allow write: if userIsTeamOwner(get(/databases/$(database)/documents/matches/$(matchId)).data.teamId);
     }
 
