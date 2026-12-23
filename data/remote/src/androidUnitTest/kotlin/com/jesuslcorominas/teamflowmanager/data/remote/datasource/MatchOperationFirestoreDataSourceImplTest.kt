@@ -11,7 +11,14 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.MatchOperationFirestoreModel
+import com.jesuslcorominas.teamflowmanager.data.remote.firestore.PlayerTimeFirestoreModel
 import com.jesuslcorominas.teamflowmanager.domain.model.MatchOperation
+import com.jesuslcorominas.teamflowmanager.domain.model.MatchOperationCommit
+import com.jesuslcorominas.teamflowmanager.domain.model.MatchOperationStatus
+import com.jesuslcorominas.teamflowmanager.domain.model.MatchOperationType
+import com.jesuslcorominas.teamflowmanager.domain.model.PlayerTime
+import com.google.firebase.firestore.WriteBatch
+import io.mockk.verify
 import io.mockk.coEvery
 import kotlinx.coroutines.tasks.await
 import io.mockk.every
@@ -288,4 +295,47 @@ class MatchOperationFirestoreDataSourceImplTest {
             // expected
         }
     }
+
+    @Test
+    fun `givenCommit_whenCommitOperation_thenWritesPlayerTimesWithTeamAndPlayerIds`() = runTest {
+        setupUserWithTeam()
+
+        val batch = mockk<WriteBatch>(relaxed = true)
+        val commitTask = mockk<Task<Void>>()
+        every { mockFirestore.batch() } returns batch
+        every { batch.commit() } returns commitTask
+        coEvery { commitTask.await() } returns mockk()
+
+        val playerTimesCollection = mockk<CollectionReference>()
+        val playerTimeRef = mockk<DocumentReference>()
+        every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
+        every { playerTimesCollection.document("team-doc-id_p1") } returns playerTimeRef
+
+        val operationsCollection = mockk<CollectionReference>()
+        every { mockFirestore.collection("matchOperations") } returns operationsCollection
+        every { operationsCollection.document("op-id") } returns mockk()
+        val matchesCollection = mockk<CollectionReference>()
+        every { mockFirestore.collection("matches") } returns matchesCollection
+        every { matchesCollection.document("match-1") } returns mockk()
+
+        dataSource.commitOperation(
+            MatchOperationCommit(
+                matchId = "match-1",
+                operation =
+                    MatchOperation(
+                        id = "op-id",
+                        matchId = "match-1",
+                        teamId = "team-doc-id",
+                        type = MatchOperationType.START,
+                        status = MatchOperationStatus.COMPLETED,
+                        createdAt = 1L,
+                    ),
+                playerTimes = listOf(PlayerTime(playerId = "p1", matchId = "match-1")),
+                lastCompletedOperationId = "op-id",
+            ),
+        )
+
+        verify { batch.set(playerTimeRef, match<Any> { (it as PlayerTimeFirestoreModel).teamId == "team-doc-id" }) }
+    }
+
 }

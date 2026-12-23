@@ -25,6 +25,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.slot
+import io.mockk.CapturingSlot
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -202,13 +203,13 @@ class PlayerTimeFirestoreDataSourceImplTest {
     }
 
     @Test
-    fun `givenValidPlayerTime_whenUpsertPlayerTime_thenUsesPlayerIdAsDocumentId`() = runTest {
+    fun `givenValidPlayerTime_whenUpsertPlayerTime_thenUsesTeamAndPlayerAsDocumentId`() = runTest {
         setupUserWithTeam()
 
         val playerTimesCollection = mockk<CollectionReference>()
         val docRef = mockk<DocumentReference>()
         every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
-        every { playerTimesCollection.document("player_1") } returns docRef
+        every { playerTimesCollection.document("team-doc-id_1") } returns docRef
 
         val voidTask = mockk<Task<Void>>()
         every { docRef.set(any()) } returns voidTask
@@ -240,8 +241,8 @@ class PlayerTimeFirestoreDataSourceImplTest {
 
         val docRef1 = mockk<DocumentReference>()
         val docRef2 = mockk<DocumentReference>()
-        every { playerTimesCollection.document("player_1") } returns docRef1
-        every { playerTimesCollection.document("player_2") } returns docRef2
+        every { playerTimesCollection.document("team-doc-id_1") } returns docRef1
+        every { playerTimesCollection.document("team-doc-id_2") } returns docRef2
 
         val playerTimes = listOf(
             PlayerTime(playerId = "1", elapsedTimeMillis = 0L, isRunning = false, status = PlayerTimeStatus.ON_BENCH),
@@ -270,7 +271,7 @@ class PlayerTimeFirestoreDataSourceImplTest {
         val playerTimesCollection = mockk<CollectionReference>()
         val docRef = mockk<DocumentReference>()
         every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
-        every { playerTimesCollection.document("player_1") } returns docRef
+        every { playerTimesCollection.document("team-doc-id_1") } returns docRef
 
         val voidTask = mockk<Task<Void>>()
         every { docRef.set(any()) } returns voidTask
@@ -336,83 +337,6 @@ class PlayerTimeFirestoreDataSourceImplTest {
     }
 
     @Test
-    fun `givenAuthenticatedUserWithTeam_whenGetPlayerTime_thenEmitsPlayerTime`() = runTest {
-        setupUserWithTeam()
-
-        val listenerSlot = slot<EventListener<DocumentSnapshot>>()
-        val playerTimesCollection = mockk<CollectionReference>()
-        val docRef = mockk<DocumentReference>()
-        val docSnapshot = mockk<DocumentSnapshot>()
-
-        every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
-        every { playerTimesCollection.document("player_1") } returns docRef
-        every { docRef.addSnapshotListener(capture(listenerSlot)) } returns mockListenerRegistration
-
-        val model = PlayerTimeFirestoreModel(
-            id = "player_1",
-            teamId = "team-doc-id",
-            playerId = "1",
-            elapsedTimeMillis = 5000L,
-            isRunning = false,
-            status = PlayerTimeStatus.ON_BENCH.name
-        )
-        every { docSnapshot.exists() } returns true
-        every { docSnapshot.toObject(PlayerTimeFirestoreModel::class.java) } returns model
-
-        dataSource.getPlayerTime("1").test {
-            listenerSlot.captured.onEvent(docSnapshot, null)
-            val result = awaitItem()
-            assertEquals("1", result?.playerId)
-            cancel()
-        }
-    }
-
-    @Test
-    fun `givenNullSnapshot_whenGetPlayerTime_thenEmitsNull`() = runTest {
-        setupUserWithTeam()
-
-        val listenerSlot = slot<EventListener<DocumentSnapshot>>()
-        val playerTimesCollection = mockk<CollectionReference>()
-        val docRef = mockk<DocumentReference>()
-        val docSnapshot = mockk<DocumentSnapshot>()
-
-        every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
-        every { playerTimesCollection.document("player_1") } returns docRef
-        every { docRef.addSnapshotListener(capture(listenerSlot)) } returns mockListenerRegistration
-
-        every { docSnapshot.exists() } returns false
-
-        dataSource.getPlayerTime("1").test {
-            listenerSlot.captured.onEvent(docSnapshot, null)
-            val result = awaitItem()
-            assertNull(result)
-            cancel()
-        }
-    }
-
-    @Test
-    fun `givenError_whenGetPlayerTime_thenEmitsNull`() = runTest {
-        setupUserWithTeam()
-
-        val listenerSlot = slot<EventListener<DocumentSnapshot>>()
-        val playerTimesCollection = mockk<CollectionReference>()
-        val docRef = mockk<DocumentReference>()
-
-        every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
-        every { playerTimesCollection.document("player_1") } returns docRef
-        every { docRef.addSnapshotListener(capture(listenerSlot)) } returns mockListenerRegistration
-
-        val mockError = mockk<FirebaseFirestoreException>(relaxed = true)
-
-        dataSource.getPlayerTime("1").test {
-            listenerSlot.captured.onEvent(null, mockError)
-            val result = awaitItem()
-            assertNull(result)
-            cancel()
-        }
-    }
-
-    @Test
     fun `givenError_whenGetPlayerTimesByMatch_thenEmitsEmptyList`() = runTest {
         setupUserWithTeam()
 
@@ -450,7 +374,7 @@ class PlayerTimeFirestoreDataSourceImplTest {
         coEvery { batchCommitTask.await() } throws RuntimeException("Batch failed")
 
         val docRef1 = mockk<DocumentReference>()
-        every { playerTimesCollection.document("player_1") } returns docRef1
+        every { playerTimesCollection.document("team-doc-id_1") } returns docRef1
 
         val playerTimes = listOf(
             PlayerTime(playerId = "1", elapsedTimeMillis = 0L, isRunning = false, status = PlayerTimeStatus.ON_BENCH)
@@ -521,63 +445,6 @@ class PlayerTimeFirestoreDataSourceImplTest {
             listenerSlot.captured.onEvent(null, null)
             val result = awaitItem()
             assertEquals(emptyList<PlayerTime>(), result)
-            cancel()
-        }
-    }
-
-    @Test
-    fun `givenTeamIdMismatch_whenGetPlayerTime_thenEmitsNull`() = runTest {
-        setupUserWithTeam()
-
-        val listenerSlot = slot<EventListener<DocumentSnapshot>>()
-        val playerTimesCollection = mockk<CollectionReference>()
-        val docRef = mockk<DocumentReference>()
-        val docSnapshot = mockk<DocumentSnapshot>()
-
-        every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
-        every { playerTimesCollection.document("player_1") } returns docRef
-        every { docRef.addSnapshotListener(capture(listenerSlot)) } returns mockListenerRegistration
-
-        // Model has a different teamId than "team-doc-id"
-        val model = PlayerTimeFirestoreModel(
-            id = "player_1",
-            teamId = "different-team-id",
-            playerId = "1",
-            elapsedTimeMillis = 5000L,
-            isRunning = false,
-            status = PlayerTimeStatus.ON_BENCH.name
-        )
-        every { docSnapshot.exists() } returns true
-        every { docSnapshot.toObject(PlayerTimeFirestoreModel::class.java) } returns model
-
-        dataSource.getPlayerTime("1").test {
-            listenerSlot.captured.onEvent(docSnapshot, null)
-            val result = awaitItem()
-            assertNull(result)
-            cancel()
-        }
-    }
-
-    @Test
-    fun `givenNullModel_whenGetPlayerTime_thenEmitsNull`() = runTest {
-        setupUserWithTeam()
-
-        val listenerSlot = slot<EventListener<DocumentSnapshot>>()
-        val playerTimesCollection = mockk<CollectionReference>()
-        val docRef = mockk<DocumentReference>()
-        val docSnapshot = mockk<DocumentSnapshot>()
-
-        every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
-        every { playerTimesCollection.document("player_1") } returns docRef
-        every { docRef.addSnapshotListener(capture(listenerSlot)) } returns mockListenerRegistration
-
-        every { docSnapshot.exists() } returns true
-        every { docSnapshot.toObject(PlayerTimeFirestoreModel::class.java) } returns null
-
-        dataSource.getPlayerTime("1").test {
-            listenerSlot.captured.onEvent(docSnapshot, null)
-            val result = awaitItem()
-            assertNull(result)
             cancel()
         }
     }
@@ -665,26 +532,185 @@ class PlayerTimeFirestoreDataSourceImplTest {
         }
     }
 
+    private fun mockPlayerTimeQuery(playerId: String = "1"): CapturingSlot<EventListener<QuerySnapshot>> {
+        val listenerSlot = slot<EventListener<QuerySnapshot>>()
+        val playerTimesCollection = mockk<CollectionReference>()
+        val byTeam = mockk<Query>()
+        val byTeamAndPlayer = mockk<Query>()
+        every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
+        every { playerTimesCollection.whereEqualTo("teamId", "team-doc-id") } returns byTeam
+        every { byTeam.whereEqualTo("playerId", playerId) } returns byTeamAndPlayer
+        every { byTeamAndPlayer.addSnapshotListener(capture(listenerSlot)) } returns mockListenerRegistration
+        return listenerSlot
+    }
+
+    private fun playerTimeDocument(
+        documentId: String,
+        elapsedTimeMillis: Long,
+        playerId: String = "1",
+    ): DocumentSnapshot {
+        val document = mockk<DocumentSnapshot>()
+        every { document.id } returns documentId
+        every { document.toObject(PlayerTimeFirestoreModel::class.java) } returns
+            PlayerTimeFirestoreModel(
+                id = documentId,
+                teamId = "team-doc-id",
+                playerId = playerId,
+                elapsedTimeMillis = elapsedTimeMillis,
+                status = PlayerTimeStatus.ON_BENCH.name,
+            )
+        return document
+    }
+
+    private fun querySnapshotOf(vararg documents: DocumentSnapshot): QuerySnapshot {
+        val snapshot = mockk<QuerySnapshot>()
+        every { snapshot.documents } returns documents.toList()
+        return snapshot
+    }
+
+    @Test
+    fun `givenAuthenticatedUserWithTeam_whenGetPlayerTime_thenEmitsPlayerTime`() = runTest {
+        setupUserWithTeam()
+        val listenerSlot = mockPlayerTimeQuery()
+
+        dataSource.getPlayerTime("1").test {
+            listenerSlot.captured.onEvent(querySnapshotOf(playerTimeDocument("team-doc-id_1", 5000L)), null)
+            val result = awaitItem()
+            assertEquals("1", result?.playerId)
+            assertEquals(5000L, result?.elapsedTimeMillis)
+            cancel()
+        }
+    }
+
+    @Test
+    fun `givenLegacyAndCurrentDocuments_whenGetPlayerTime_thenEmitsTheCurrentOne`() = runTest {
+        setupUserWithTeam()
+        val listenerSlot = mockPlayerTimeQuery()
+
+        dataSource.getPlayerTime("1").test {
+            listenerSlot.captured.onEvent(
+                querySnapshotOf(
+                    playerTimeDocument("player_1", 1000L),
+                    playerTimeDocument("team-doc-id_1", 5000L),
+                ),
+                null,
+            )
+            assertEquals(5000L, awaitItem()?.elapsedTimeMillis)
+            cancel()
+        }
+    }
+
+    @Test
+    fun `givenOnlyLegacyDocument_whenGetPlayerTime_thenEmitsIt`() = runTest {
+        setupUserWithTeam()
+        val listenerSlot = mockPlayerTimeQuery()
+
+        dataSource.getPlayerTime("1").test {
+            listenerSlot.captured.onEvent(querySnapshotOf(playerTimeDocument("player_1", 1000L)), null)
+            assertEquals(1000L, awaitItem()?.elapsedTimeMillis)
+            cancel()
+        }
+    }
+
+    @Test
+    fun `givenNoDocuments_whenGetPlayerTime_thenEmitsNull`() = runTest {
+        setupUserWithTeam()
+        val listenerSlot = mockPlayerTimeQuery()
+
+        dataSource.getPlayerTime("1").test {
+            listenerSlot.captured.onEvent(querySnapshotOf(), null)
+            assertNull(awaitItem())
+            cancel()
+        }
+    }
+
+    @Test
+    fun `givenNullSnapshot_whenGetPlayerTime_thenEmitsNull`() = runTest {
+        setupUserWithTeam()
+        val listenerSlot = mockPlayerTimeQuery()
+
+        dataSource.getPlayerTime("1").test {
+            listenerSlot.captured.onEvent(null, null)
+            assertNull(awaitItem())
+            cancel()
+        }
+    }
+
+    @Test
+    fun `givenError_whenGetPlayerTime_thenEmitsNull`() = runTest {
+        setupUserWithTeam()
+        val listenerSlot = mockPlayerTimeQuery()
+        val mockError = mockk<FirebaseFirestoreException>(relaxed = true)
+
+        dataSource.getPlayerTime("1").test {
+            listenerSlot.captured.onEvent(null, mockError)
+            assertNull(awaitItem())
+            cancel()
+        }
+    }
+
+    @Test
+    fun `givenNullModel_whenGetPlayerTime_thenEmitsNull`() = runTest {
+        setupUserWithTeam()
+        val listenerSlot = mockPlayerTimeQuery()
+        val document = mockk<DocumentSnapshot>()
+        every { document.id } returns "team-doc-id_1"
+        every { document.toObject(PlayerTimeFirestoreModel::class.java) } returns null
+
+        dataSource.getPlayerTime("1").test {
+            listenerSlot.captured.onEvent(querySnapshotOf(document), null)
+            assertNull(awaitItem())
+            cancel()
+        }
+    }
+
     @Test
     fun `givenExceptionDuringSnapshot_whenGetPlayerTime_thenEmitsNull`() = runTest {
         setupUserWithTeam()
-
-        val listenerSlot = slot<EventListener<DocumentSnapshot>>()
-        val playerTimesCollection = mockk<CollectionReference>()
-        val docRef = mockk<DocumentReference>()
-        val docSnapshot = mockk<DocumentSnapshot>()
-
-        every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
-        every { playerTimesCollection.document("player_1") } returns docRef
-        every { docRef.addSnapshotListener(capture(listenerSlot)) } returns mockListenerRegistration
-
-        every { docSnapshot.exists() } returns true
-        every { docSnapshot.toObject(PlayerTimeFirestoreModel::class.java) } throws RuntimeException("Parsing error")
+        val listenerSlot = mockPlayerTimeQuery()
+        val document = mockk<DocumentSnapshot>()
+        every { document.id } returns "team-doc-id_1"
+        every { document.toObject(PlayerTimeFirestoreModel::class.java) } throws RuntimeException("Parsing error")
 
         dataSource.getPlayerTime("1").test {
-            listenerSlot.captured.onEvent(docSnapshot, null)
+            listenerSlot.captured.onEvent(querySnapshotOf(document), null)
+            assertNull(awaitItem())
+            cancel()
+        }
+    }
+
+    @Test
+    fun `givenLegacyAndCurrentDocuments_whenGetPlayerTimesByMatch_thenEmitsOnePerPlayer`() = runTest {
+        setupUserWithTeam()
+
+        val listenerSlot = slot<EventListener<QuerySnapshot>>()
+        val playerTimesCollection = mockk<CollectionReference>()
+        val byTeam = mockk<Query>()
+        val byTeamAndMatch = mockk<Query>()
+        every { mockFirestore.collection("playerTimes") } returns playerTimesCollection
+        every { playerTimesCollection.whereEqualTo("teamId", "team-doc-id") } returns byTeam
+        every { byTeam.whereEqualTo("matchId", MATCH_ID) } returns byTeamAndMatch
+        every { byTeamAndMatch.addSnapshotListener(capture(listenerSlot)) } returns mockListenerRegistration
+
+        fun rawDocument(documentId: String, playerId: String, elapsed: Long): DocumentSnapshot {
+            val document = mockk<DocumentSnapshot>()
+            every { document.id } returns documentId
+            every { document.data } returns
+                mapOf("playerId" to playerId, "matchId" to MATCH_ID, "elapsedTimeMillis" to elapsed)
+            return document
+        }
+
+        dataSource.getPlayerTimesByMatch(MATCH_ID).test {
+            listenerSlot.captured.onEvent(
+                querySnapshotOf(
+                    rawDocument("player_1", "1", 1000L),
+                    rawDocument("team-doc-id_1", "1", 5000L),
+                    rawDocument("player_2", "2", 2000L),
+                ),
+                null,
+            )
             val result = awaitItem()
-            assertNull(result)
+            assertEquals(listOf("1" to 5000L, "2" to 2000L), result.map { it.playerId to it.elapsedTimeMillis })
             cancel()
         }
     }
