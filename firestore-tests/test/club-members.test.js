@@ -55,6 +55,13 @@ describe('clubMembers', () => {
       ));
     });
 
+    it('a president who is not the owner cannot create a membership for another user', async () => {
+      await assertFails(setDoc(
+        doc(dbAs(env, U.president), `clubMembers/${U.outsider}_club1`),
+        member(U.outsider, 'club1', ['Coach']),
+      ));
+    });
+
     it('owner creates a membership for another user with the matching id', async () => {
       await assertSucceeds(setDoc(
         doc(dbAs(env, U.owner), `clubMembers/${U.outsider}_club1`),

@@ -2,6 +2,7 @@
 
 // Club flows the app performs today (Android and iOS data sources share the same writes).
 
+const assert = require('node:assert/strict');
 const { describe, it, before, beforeEach, after } = require('node:test');
 const {
   collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where,
@@ -57,6 +58,25 @@ describe('club flows', () => {
 
     it('denies reading a club to a member of another club', async () => {
       await assertFails(getDoc(doc(dbAs(env, U.coachC), 'clubs/club1')));
+    });
+
+    it('denies listing all clubs to a user who is not a member', async () => {
+      await assertFails(getDocs(collection(dbAs(env, U.outsider), 'clubs')));
+    });
+
+    it('denies listing the clubs of another owner', async () => {
+      const db = dbAs(env, U.outsider);
+      await assertFails(getDocs(query(collection(db, 'clubs'), where('ownerId', '==', U.owner))));
+    });
+
+    it('denies reading a club that does not exist to a user who is not a member', async () => {
+      await assertFails(getDoc(doc(dbAs(env, U.outsider), 'clubs/missingClub')));
+    });
+
+    it('a user who keeps a membership of a deleted club reads it as missing', async () => {
+      await seed(env, { 'clubMembers/leftover_goneClub': member('leftover', 'goneClub', ['Coach']) });
+      const snapshot = await assertSucceeds(getDoc(doc(dbAs(env, 'leftover'), 'clubs/goneClub')));
+      assert.equal(snapshot.exists(), false);
     });
   });
 
