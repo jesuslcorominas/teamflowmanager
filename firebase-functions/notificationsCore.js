@@ -11,6 +11,8 @@
 
 const { resolveNotificationText } = require('./notificationTemplates');
 
+// Same role name and bearer handling as accountDeletion.js; kept local so this
+// module stays free of Firebase imports and testable on its own.
 const PRESIDENT_ROLE = 'Presidente';
 
 const MATCH_EVENT_TYPES = ['MATCH_START', 'MATCH_END', 'GOAL'];
@@ -20,7 +22,7 @@ const MAX_GOALS = 99;
 const MINUTE_OF_PLAY_PATTERN = /^\d{1,3}(\+\d{1,2})?$/;
 const MAX_ID_LENGTH = 128;
 const MAX_TOKEN_LENGTH = 4096;
-const MAX_NAME_LENGTH = 50;
+const MAX_NAME_LENGTH = 100;
 const TOPIC_PATTERN = /^club_[A-Za-z0-9_-]{1,128}$/;
 
 // FCM answers that mean the token will never work again: the document is stale.
@@ -398,13 +400,6 @@ async function handle(req, res, deps, name, run) {
 }
 
 module.exports = {
-  HttpError,
-  authenticate,
-  parseNotifyRequest,
-  resolveNotification,
-  sendToUser,
-  notifyClubMember,
-  claimDeviceToken,
   handleNotifyClubMember: (req, res, deps) => handle(req, res, deps, 'notifyClubMember', notifyClubMember),
   handleClaimDeviceToken: (req, res, deps) => handle(req, res, deps, 'claimDeviceToken', claimDeviceToken),
 };

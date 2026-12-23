@@ -305,7 +305,7 @@ class NotifyPresidentMatchEventUseCaseTest {
             // When
             useCase(event, matchId, teamRemoteId, clubRemoteId)
 
-            // Then: payload preserves teamName/opponent without inversion; isHome=false propagated
+            // Then: the request carries the match id only; the server reads the venue
             coVerify {
                 fcmNotificationRepository.send(NotificationRequest.MatchStart(matchId))
             }
@@ -355,7 +355,7 @@ class NotifyPresidentMatchEventUseCaseTest {
             // When
             useCase(event, matchId, teamRemoteId, clubRemoteId)
 
-            // Then: teamGoals/opponentGoals remain as-is; isHome=false propagated
+            // Then: teamGoals/opponentGoals remain as-is; the server reads the venue
             coVerify {
                 fcmNotificationRepository.send(
                     NotificationRequest.Goal(
@@ -420,7 +420,7 @@ class NotifyPresidentMatchEventUseCaseTest {
             // When
             useCase(event, matchId, teamRemoteId, clubRemoteId)
 
-            // Then: teamGoals/opponentGoals remain as-is; isHome=false propagated
+            // Then: teamGoals/opponentGoals remain as-is; the server reads the venue
             coVerify {
                 fcmNotificationRepository.send(
                     NotificationRequest.MatchEnd(matchId = matchId, teamGoals = 2, opponentGoals = 3),

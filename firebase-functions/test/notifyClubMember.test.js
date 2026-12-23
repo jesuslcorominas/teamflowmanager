@@ -251,13 +251,13 @@ describe('notifyClubMember', () => {
     });
 
     it('names are reduced to one short line of plain text', async () => {
-      db.data.teams.team1.name = `Alevín\n\tA${'x'.repeat(200)}`;
+      db.data.teams.team1.name = `Alevín\n\tA${'x'.repeat(300)}`;
       db.data.matches.match1.opponent = { not: 'text' };
 
       await call('coach', { type: 'MATCH_START', matchId: 'match1' });
 
       const [message] = messaging.sent;
-      assert.equal(message.data.teamName.length, 50);
+      assert.equal(message.data.teamName.length, 100);
       assert.ok(message.data.teamName.startsWith('Alevín A'));
       assert.ok(!/[\n\t]/.test(message.notification.title));
       assert.equal(message.data.opponent, '');
