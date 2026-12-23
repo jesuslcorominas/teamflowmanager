@@ -1,25 +1,30 @@
 package com.jesuslcorominas.teamflowmanager.data.core.repository
 
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubDataSource
+import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubJoinDataSource
 import com.jesuslcorominas.teamflowmanager.domain.model.Club
+import com.jesuslcorominas.teamflowmanager.domain.model.ClubJoin
+import com.jesuslcorominas.teamflowmanager.domain.model.ClubNotFoundException
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 class ClubRepositoryImplTest {
 
     private lateinit var clubDataSource: ClubDataSource
+    private lateinit var clubJoinDataSource: ClubJoinDataSource
     private lateinit var repository: ClubRepositoryImpl
 
     @Before
     fun setup() {
         clubDataSource = mockk(relaxed = true)
-        repository = ClubRepositoryImpl(clubDataSource)
+        clubJoinDataSource = mockk()
+        repository = ClubRepositoryImpl(clubDataSource, clubJoinDataSource)
     }
 
     private fun createClub(
@@ -53,27 +58,50 @@ class ClubRepositoryImplTest {
         coVerify { clubDataSource.createClubWithOwner(clubName, userId, userName, userEmail) }
     }
 
-    // --- getClubByInvitationCode ---
+    // --- getClubById, regenerateInvitationCode, updateClub ---
 
     @Test
-    fun `givenValidInvitationCode_whenGetClubByInvitationCode_thenReturnsClub`() = runTest {
-        val invitationCode = "ABCD1234"
-        val club = createClub(invitationCode = invitationCode)
-        coEvery { clubDataSource.getClubByInvitationCode(invitationCode) } returns club
+    fun `givenId_whenGetClubById_thenReturnsClubFromDataSource`() = runTest {
+        val club = createClub()
+        coEvery { clubDataSource.getClubById("club-firestore-id") } returns club
 
-        val result = repository.getClubByInvitationCode(invitationCode)
-
-        assertEquals(club, result)
-        coVerify { clubDataSource.getClubByInvitationCode(invitationCode) }
+        assertEquals(club, repository.getClubById("club-firestore-id"))
     }
 
     @Test
-    fun `givenInvalidInvitationCode_whenGetClubByInvitationCode_thenReturnsNull`() = runTest {
-        val invitationCode = "INVALID99"
-        coEvery { clubDataSource.getClubByInvitationCode(invitationCode) } returns null
+    fun `givenId_whenRegenerateInvitationCode_thenReturnsNewCode`() = runTest {
+        coEvery { clubDataSource.regenerateInvitationCode("club-firestore-id") } returns "NEWCODE1"
 
-        val result = repository.getClubByInvitationCode(invitationCode)
+        assertEquals("NEWCODE1", repository.regenerateInvitationCode("club-firestore-id"))
+    }
 
-        assertNull(result)
+    @Test
+    fun `givenChanges_whenUpdateClub_thenReturnsUpdatedClub`() = runTest {
+        val updated = createClub(name = "Renamed")
+        coEvery { clubDataSource.updateClub("club-firestore-id", "Renamed", "Field") } returns updated
+
+        assertEquals(updated, repository.updateClub("club-firestore-id", "Renamed", "Field"))
+    }
+
+    // --- joinClubByInvitationCode ---
+
+    @Test
+    fun `givenCode_whenJoinClubByInvitationCode_thenDelegatesToJoinDataSource`() = runTest {
+        val join = ClubJoin(clubId = "club-1", roles = listOf("Coach"), linkedTeamId = "team-1")
+        coEvery { clubJoinDataSource.joinClub("ABCD1234") } returns join
+
+        val result = repository.joinClubByInvitationCode("ABCD1234")
+
+        assertEquals(join, result)
+        coVerify(exactly = 1) { clubJoinDataSource.joinClub("ABCD1234") }
+    }
+
+    @Test
+    fun `givenUnknownCode_whenJoinClubByInvitationCode_thenPropagatesNotFound`() = runTest {
+        coEvery { clubJoinDataSource.joinClub("ZZZZ9999") } throws ClubNotFoundException("ZZZZ9999")
+
+        val error = runCatching { repository.joinClubByInvitationCode("ZZZZ9999") }.exceptionOrNull()
+
+        assertTrue(error is ClubNotFoundException)
     }
 }

@@ -1,11 +1,14 @@
 package com.jesuslcorominas.teamflowmanager.data.core.repository
 
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubDataSource
+import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubJoinDataSource
 import com.jesuslcorominas.teamflowmanager.domain.model.Club
+import com.jesuslcorominas.teamflowmanager.domain.model.ClubJoin
 import com.jesuslcorominas.teamflowmanager.usecase.repository.ClubRepository
 
 internal class ClubRepositoryImpl(
     private val clubDataSource: ClubDataSource,
+    private val clubJoinDataSource: ClubJoinDataSource,
 ) : ClubRepository {
     override suspend fun createClubWithOwner(
         clubName: String,
@@ -16,9 +19,7 @@ internal class ClubRepositoryImpl(
         return clubDataSource.createClubWithOwner(clubName, currentUserId, currentUserName, currentUserEmail)
     }
 
-    override suspend fun getClubByInvitationCode(invitationCode: String): Club? {
-        return clubDataSource.getClubByInvitationCode(invitationCode)
-    }
+    override suspend fun joinClubByInvitationCode(invitationCode: String): ClubJoin = clubJoinDataSource.joinClub(invitationCode)
 
     override suspend fun getClubById(id: String): Club? {
         return clubDataSource.getClubById(id)

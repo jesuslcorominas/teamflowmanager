@@ -15,15 +15,17 @@ data class JoinClubResult(
 
 interface JoinClubByCodeUseCase {
     /**
-     * Join a club using an invitation code.
-     * If the user has an orphan team (team without clubId), it will be linked to the club.
-     * A clubMember document will be created with role "Coach" if an orphan team exists,
-     * or "Miembro" if no orphan team exists.
+     * Join a club using an invitation code. The server checks the code and decides the role:
+     * "Coach" if the user has a team without club, which it links to the club in the same
+     * step, or "Staff" otherwise. An existing membership gains "Coach" and keeps its roles.
      *
      * @param invitationCode The invitation code for the club
-     * @return JoinClubResult containing the club, orphan team (if any), and club member
-     * @throws IllegalArgumentException if invitation code is invalid
-     * @throws IllegalStateException if user is not authenticated or club not found
+     * @return JoinClubResult containing the club, the linked team (if any) and the membership
+     * @throws IllegalArgumentException if the code is blank or the user has no name or email
+     * @throws com.jesuslcorominas.teamflowmanager.domain.model.ClubNotFoundException if no club has that code
+     * @throws com.jesuslcorominas.teamflowmanager.domain.model.ClubAlreadyMemberException if nothing would change
+     * @throws com.jesuslcorominas.teamflowmanager.domain.model.TooManyJoinAttemptsException if blocked for a while
+     * @throws IllegalStateException if the user is not authenticated or the request fails
      */
     suspend operator fun invoke(invitationCode: String): JoinClubResult
 }
