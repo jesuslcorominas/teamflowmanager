@@ -10,7 +10,8 @@ const { createJoinClubHandler } = require('./joinClubCore');
 // Resolved per request: index.js initializes the Admin app before loading this module.
 const handler = createJoinClubHandler({
   getDb: () => admin.firestore(),
-  verifyIdToken: (token) => admin.auth().verifyIdToken(token),
+  // checkRevoked: a deleted, disabled or signed-out account cannot join with a token still alive.
+  verifyIdToken: (token) => admin.auth().verifyIdToken(token, true),
   getUser: (uid) => admin.auth().getUser(uid),
 });
 

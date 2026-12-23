@@ -64,16 +64,21 @@ function createJoinClubHandler({ getDb, verifyIdToken, getUser, now = Date.now }
       const profile = await resolveProfile(decoded, getUser);
       const db = getDb();
 
-      await ensureAttemptsLeft(db, decoded.uid, now());
+      // The attempt is counted before the lookup, in the same transaction that checks the
+      // limit, so parallel requests cannot all slip past it. Only an unknown code keeps it.
+      await reserveAttempt(db, decoded.uid, now());
 
       const club = await findClubByCode(db, code);
       if (!club) {
-        await recordFailedAttempt(db, decoded.uid, now());
         throw new HttpError(404, 'invalid-code');
       }
 
-      const result = await joinInTransaction(db, decoded.uid, profile, club.id);
-      return res.status(200).json(result);
+      try {
+        const result = await joinInTransaction(db, decoded.uid, profile, club.id);
+        return res.status(200).json(result);
+      } finally {
+        await releaseAttempt(db, decoded.uid);
+      }
     } catch (error) {
       if (error instanceof HttpError) {
         return res.status(error.status).json({ error: error.code });
@@ -136,26 +141,44 @@ function nonBlank(value) {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
 
-async function ensureAttemptsLeft(db, uid, nowMs) {
-  const snapshot = await db.collection(ATTEMPTS_COLLECTION).doc(uid).get();
-  if (!snapshot.exists) return;
-  const { failures = 0, windowStart = 0 } = snapshot.data();
-  if (nowMs - windowStart < ATTEMPT_WINDOW_MS && failures >= MAX_FAILED_ATTEMPTS) {
-    throw new HttpError(429, 'too-many-attempts');
-  }
-}
-
-async function recordFailedAttempt(db, uid, nowMs) {
+/** Check the limit and count one attempt, atomically. */
+async function reserveAttempt(db, uid, nowMs) {
   const ref = db.collection(ATTEMPTS_COLLECTION).doc(uid);
   await db.runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     const data = snapshot.exists ? snapshot.data() : null;
     if (!data || nowMs - (data.windowStart || 0) >= ATTEMPT_WINDOW_MS) {
       tx.set(ref, { failures: 1, windowStart: nowMs });
-    } else {
-      tx.set(ref, { failures: (data.failures || 0) + 1, windowStart: data.windowStart });
+      return;
     }
+    const failures = data.failures || 0;
+    if (failures >= MAX_FAILED_ATTEMPTS) {
+      throw new HttpError(429, 'too-many-attempts');
+    }
+    tx.set(ref, { failures: failures + 1, windowStart: data.windowStart });
   });
+}
+
+/**
+ * Give back the attempt of a request whose code matched a club. Best effort: if it
+ * fails, the attempt stays counted, which errs on the side of the limit.
+ */
+async function releaseAttempt(db, uid) {
+  const ref = db.collection(ATTEMPTS_COLLECTION).doc(uid);
+  try {
+    await db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists) return;
+      const remaining = (snapshot.data().failures || 0) - 1;
+      if (remaining <= 0) {
+        tx.delete(ref);
+      } else {
+        tx.update(ref, { failures: remaining });
+      }
+    });
+  } catch (error) {
+    console.warn('[joinClub] Could not release attempt for', uid, error.message);
+  }
 }
 
 async function findClubByCode(db, code) {

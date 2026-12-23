@@ -293,6 +293,26 @@ describe('join club by invitation code (server)', () => {
       assert.equal((await join('joiner', 'ABCD2345')).statusCode, 200);
     });
 
+    it('keeps the limit with parallel requests', async () => {
+      const results = await Promise.all(
+        Array.from({ length: MAX_FAILED_ATTEMPTS * 2 }, (_, i) => join('joiner', `ZZZZ${2000 + i}`)),
+      );
+      // A request that loses the transaction race may end in 500 before looking up the code;
+      // what matters is that no more than the limit ever reach the lookup.
+      const looked = results.filter((res) => res.statusCode === 404).length;
+      assert.ok(looked > 0 && looked <= MAX_FAILED_ATTEMPTS, `codes looked up: ${looked}`);
+      assert.equal((await read('joinClubAttempts/joiner')).data().failures, looked);
+    });
+
+    it('gives the attempt back when the code matches, also on already-member', async () => {
+      await seed(env, {
+        'joinClubAttempts/joiner': { failures: 3, windowStart: NOW },
+        'clubMembers/joiner_club1': member('joiner', 'club1', ['Staff']),
+      });
+      assert.equal((await join('joiner', 'ABCD2345')).statusCode, 409);
+      assert.equal((await read('joinClubAttempts/joiner')).data().failures, 3);
+    });
+
     it('counts attempts per user', async () => {
       await seed(env, { 'joinClubAttempts/joiner': { failures: MAX_FAILED_ATTEMPTS, windowStart: NOW } });
       assert.equal((await join('joiner', 'ABCD2345')).statusCode, 429);
