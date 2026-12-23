@@ -212,6 +212,58 @@ describe('notifyClubMember', () => {
     });
   });
 
+  describe('data read from Firestore', () => {
+    it('a club id that points to another document is never followed', async () => {
+      db.data.clubs.x = { ownerId: 'nobody' };
+      db.data.teams.trap = { name: 'Trampa', clubId: 'x/notificationPreferences/coach', assignedCoachId: 'coach' };
+      db.data.matches.trapMatch = { teamId: 'trap', opponent: 'Rival' };
+
+      const res = await call('coach', { type: 'MATCH_START', matchId: 'trapMatch' });
+
+      assert.equal(res.statusCode, 403);
+      assert.equal(messaging.sent.length, 0);
+    });
+
+    it('a coach of a team placed in a club they do not belong to cannot notify its owner', async () => {
+      db.data.teams.foreign = { name: 'Ajeno', clubId: 'club2', assignedCoachId: 'coach' };
+      db.data.matches.foreignMatch = { teamId: 'foreign', opponent: 'Rival' };
+
+      const res = await call('coach', { type: 'MATCH_START', matchId: 'foreignMatch' });
+
+      assert.equal(res.statusCode, 403);
+      assert.equal(messaging.sent.length, 0);
+    });
+
+    it('a coach who is not a member of the club is not notified of an assignment', async () => {
+      db.data.teams.team1.assignedCoachId = 'outsider';
+      db.data.fcmTokens.outsider_dddd = { userId: 'outsider', token: 'device-outsider' };
+
+      const res = await call('owner', { type: 'ASSIGNED_AS_COACH', teamId: 'team1' });
+
+      assert.deepEqual(res.body, { sent: 0 });
+      assert.equal(messaging.sent.length, 0);
+    });
+
+    it('an owner id that is not a plain id is ignored', async () => {
+      db.data.clubs.club1.ownerId = 'a/b';
+      const res = await call('staff', { type: 'USER_WAITING_FOR_ASSIGNMENT', clubId: 'club1' });
+      assert.deepEqual(res.body, { sent: 0 });
+    });
+
+    it('names are reduced to one short line of plain text', async () => {
+      db.data.teams.team1.name = `Alevín\n\tA${'x'.repeat(200)}`;
+      db.data.matches.match1.opponent = { not: 'text' };
+
+      await call('coach', { type: 'MATCH_START', matchId: 'match1' });
+
+      const [message] = messaging.sent;
+      assert.equal(message.data.teamName.length, 50);
+      assert.ok(message.data.teamName.startsWith('Alevín A'));
+      assert.ok(!/[\n\t]/.test(message.notification.title));
+      assert.equal(message.data.opponent, '');
+    });
+  });
+
   describe('validation', () => {
     const invalid = [
       ['an unknown type', { type: 'FREE_TEXT', title: 'Hola', body: 'Texto' }],

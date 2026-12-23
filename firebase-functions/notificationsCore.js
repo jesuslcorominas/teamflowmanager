@@ -20,6 +20,8 @@ const MAX_GOALS = 99;
 const MINUTE_OF_PLAY_PATTERN = /^\d{1,3}(\+\d{1,2})?$/;
 const MAX_ID_LENGTH = 128;
 const MAX_TOKEN_LENGTH = 4096;
+const MAX_NAME_LENGTH = 50;
+const TOPIC_PATTERN = /^club_[A-Za-z0-9_-]{1,128}$/;
 
 // FCM answers that mean the token will never work again: the document is stale.
 const STALE_TOKEN_ERRORS = [
@@ -51,12 +53,44 @@ async function authenticate(header, verifyIdToken) {
   }
 }
 
+/**
+ * Whether a value can be used as a single Firestore document id. Applied to ids
+ * from the request and to ids read from documents alike, so no value can point
+ * the lookup at another collection or a nested document.
+ */
+function isSafeId(value) {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_ID_LENGTH &&
+    !value.includes('/') &&
+    value !== '.' &&
+    value !== '..' &&
+    !/^__.*__$/.test(value)
+  );
+}
+
 function requireId(body, field) {
   const value = body[field];
-  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_ID_LENGTH || value.includes('/')) {
+  if (!isSafeId(value)) {
     throw new HttpError(400, `${field} is required`);
   }
   return value;
+}
+
+/**
+ * Names stored in Firestore end up in the visible text: keep them to one short
+ * line of plain text.
+ */
+function displayName(value) {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  return value
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_NAME_LENGTH);
 }
 
 function requireGoals(body, field) {
@@ -119,6 +153,9 @@ function parseNotifyRequest(body) {
 }
 
 async function getData(db, collection, id) {
+  if (!isSafeId(id)) {
+    return null;
+  }
   const snapshot = await db.collection(collection).doc(id).get();
   return snapshot.exists ? snapshot.data() : null;
 }
@@ -129,6 +166,9 @@ async function getData(db, collection, id) {
  * not count.
  */
 async function getMembership(db, uid, clubId) {
+  if (!isSafeId(uid) || !isSafeId(clubId)) {
+    return null;
+  }
   const member = await getData(db, 'clubMembers', `${uid}_${clubId}`);
   if (!member || member.userId !== uid || member.clubId !== clubId) {
     return null;
@@ -156,13 +196,16 @@ async function resolveNotification(db, uid, request) {
     case 'ASSIGNED_AS_COACH': {
       const team = await getData(db, 'teams', request.teamId);
       if (!team) throw new HttpError(404, 'Not found');
-      if (!team.clubId) throw new HttpError(403, 'Forbidden');
+      if (!isSafeId(team.clubId)) throw new HttpError(403, 'Forbidden');
       const club = await getData(db, 'clubs', team.clubId);
-      if (!(await isPresidentOfClub(db, uid, team.clubId, club))) {
+      if (!club || !(await isPresidentOfClub(db, uid, team.clubId, club))) {
         throw new HttpError(403, 'Forbidden');
       }
-      const recipientId = team.assignedCoachId && team.assignedCoachId !== uid ? team.assignedCoachId : null;
-      return { recipientId, params: { teamName: team.name || '' } };
+      const coachId = team.assignedCoachId;
+      // Only a member of the club can be told they coach one of its teams.
+      const recipientId =
+        coachId && coachId !== uid && (await getMembership(db, coachId, team.clubId)) ? coachId : null;
+      return { recipientId, params: { teamName: displayName(team.name) } };
     }
 
     case 'USER_WAITING_FOR_ASSIGNMENT': {
@@ -171,7 +214,7 @@ async function resolveNotification(db, uid, request) {
       if (!(await getMembership(db, uid, request.clubId))) {
         throw new HttpError(403, 'Forbidden');
       }
-      const recipientId = club.ownerId && club.ownerId !== uid ? club.ownerId : null;
+      const recipientId = isSafeId(club.ownerId) && club.ownerId !== uid ? club.ownerId : null;
       return { recipientId, params: {} };
     }
 
@@ -183,9 +226,12 @@ async function resolveNotification(db, uid, request) {
       const team = await getData(db, 'teams', match.teamId);
       if (!team) throw new HttpError(404, 'Not found');
       if (team.assignedCoachId !== uid) throw new HttpError(403, 'Forbidden');
+      if (!team.clubId) return { recipientId: null, params: {} };
+      // Coaching the team is not enough: the caller must also belong to its club.
+      if (!(await getMembership(db, uid, team.clubId))) throw new HttpError(403, 'Forbidden');
 
-      const club = team.clubId ? await getData(db, 'clubs', team.clubId) : null;
-      const recipientId = club && club.ownerId ? club.ownerId : null;
+      const club = await getData(db, 'clubs', team.clubId);
+      const recipientId = club && isSafeId(club.ownerId) ? club.ownerId : null;
       return { recipientId, params: matchParams(request, team, match) };
     }
 
@@ -196,8 +242,8 @@ async function resolveNotification(db, uid, request) {
 
 // Template parameters for a match event, as strings like any FCM data value.
 function matchParams(request, team, match) {
-  const teamName = team.name || '';
-  const opponent = match.opponent || '';
+  const teamName = displayName(team.name);
+  const opponent = displayName(match.opponent);
   const isHome = String(match.isHome !== false);
 
   switch (request.type) {
@@ -248,6 +294,9 @@ function buildMessage(type, params, token) {
  * documents FCM reports as no longer valid. Returns how many were delivered.
  */
 async function sendToUser(db, messaging, recipientId, type, params) {
+  if (!isSafeId(recipientId)) {
+    return 0;
+  }
   const snapshot = await db.collection('fcmTokens').where('userId', '==', recipientId).get();
   const docs = snapshot.docs.filter((doc) => {
     const token = doc.data().token;
@@ -297,7 +346,7 @@ async function claimDeviceToken(deps, uid, body) {
 
   for (const doc of others) {
     const { topic } = doc.data();
-    if (typeof topic === 'string' && topic.length > 0) {
+    if (typeof topic === 'string' && TOPIC_PATTERN.test(topic)) {
       try {
         await deps.messaging.unsubscribeFromTopic(token, topic);
       } catch (error) {

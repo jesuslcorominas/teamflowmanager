@@ -69,6 +69,13 @@ describe('claimDeviceToken', () => {
     assert.deepEqual(res.body, { released: 3 });
   });
 
+  it('only unsubscribes from club topics', async () => {
+    db.data.fcmTokens.alice_shared.topic = 'news';
+    await call('Bearer token-dave', { token: 'shared-device' });
+    assert.deepEqual(messaging.unsubscribed, [{ token: 'shared-device', topic: 'club_club2' }]);
+    assert.ok(!db.data.fcmTokens.alice_shared);
+  });
+
   it('returns only the count, never users or topics', async () => {
     const res = await call('Bearer token-dave', { token: 'shared-device' });
     assert.deepEqual(Object.keys(res.body), ['released']);

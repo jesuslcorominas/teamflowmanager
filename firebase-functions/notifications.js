@@ -27,10 +27,10 @@ function deps() {
   };
 }
 
-exports.notifyClubMember = onRequest({ timeoutSeconds: 30 }, (req, res) =>
+exports.notifyClubMember = onRequest({ timeoutSeconds: 30, maxInstances: 10 }, (req, res) =>
   core.handleNotifyClubMember(req, res, deps()),
 );
 
-exports.claimDeviceToken = onRequest({ timeoutSeconds: 30 }, (req, res) =>
+exports.claimDeviceToken = onRequest({ timeoutSeconds: 30, maxInstances: 10 }, (req, res) =>
   core.handleClaimDeviceToken(req, res, deps()),
 );
