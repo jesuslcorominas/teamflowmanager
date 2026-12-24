@@ -20,7 +20,7 @@ internal class CreateClubUseCaseImpl(
             getCurrentUser().first()
                 ?: throw IllegalStateException("User must be authenticated to create a club")
 
-        // Validate user data
+        // The server stores them in the president membership: fail here with the usual message
         require(currentUser.displayName?.isNotBlank() == true) {
             "User display name is required to create a club"
         }
@@ -28,14 +28,7 @@ internal class CreateClubUseCaseImpl(
             "User email is required to create a club"
         }
 
-        // Create club with owner
-        val club =
-            clubRepository.createClubWithOwner(
-                clubName = clubName,
-                currentUserId = currentUser.id,
-                currentUserName = currentUser.displayName!!,
-                currentUserEmail = currentUser.email!!,
-            )
+        val club = clubRepository.createClub(clubName)
 
         // If user has a team, associate it with the newly created club
         val team = getTeam().first()

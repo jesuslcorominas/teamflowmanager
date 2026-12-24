@@ -1,29 +1,19 @@
 package com.jesuslcorominas.teamflowmanager.data.remote.datasource
 
 import android.util.Log
-import com.google.android.gms.tasks.Task
-import com.google.firebase.firestore.CollectionReference
-import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
-import com.jesuslcorominas.teamflowmanager.data.remote.firestore.ClubFirestoreModel
-import com.jesuslcorominas.teamflowmanager.data.remote.util.InvitationCodeGenerator
-import io.mockk.coEvery
-import kotlinx.coroutines.tasks.await
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.fail
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 class ClubFirestoreDataSourceImplTest {
-
     private val mockFirestore = mockk<FirebaseFirestore>()
     private lateinit var dataSource: ClubFirestoreDataSourceImpl
 
@@ -36,88 +26,28 @@ class ClubFirestoreDataSourceImplTest {
     fun setUp() {
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
-        every { Log.w(any(), any<String>()) } returns 0
-        every { Log.e(any(), any<String>()) } returns 0
         every { Log.e(any(), any(), any()) } returns 0
-        every { Log.i(any(), any()) } returns 0
 
         dataSource = ClubFirestoreDataSourceImpl(mockFirestore)
     }
 
-    // --- createClubWithOwner validation tests ---
-
     @Test
-    fun `givenBlankClubName_whenCreateClubWithOwner_thenThrowsIllegalArgumentException`() = runTest {
-        try {
-            dataSource.createClubWithOwner("", "user-123", "John", "john@test.com")
-            fail("Expected IllegalArgumentException")
-        } catch (e: IllegalArgumentException) {
-            // expected
+    fun `givenBlankId_whenGetClubById_thenThrowsWithoutReadingFirestore`() =
+        runTest {
+            val error = runCatching { dataSource.getClubById(" ") }.exceptionOrNull()
+
+            assertTrue(error is IllegalArgumentException)
+            verify(exactly = 0) { mockFirestore.collection(any()) }
         }
-    }
 
     @Test
-    fun `givenBlankUserId_whenCreateClubWithOwner_thenThrowsIllegalArgumentException`() = runTest {
-        try {
-            dataSource.createClubWithOwner("My Club", "", "John", "john@test.com")
-            fail("Expected IllegalArgumentException")
-        } catch (e: IllegalArgumentException) {
-            // expected
+    fun `givenBlankIdOrName_whenUpdateClub_thenThrowsWithoutWritingFirestore`() =
+        runTest {
+            val blankId = runCatching { dataSource.updateClub("", "Name", null) }.exceptionOrNull()
+            val blankName = runCatching { dataSource.updateClub("club-1", " ", null) }.exceptionOrNull()
+
+            assertTrue(blankId is IllegalArgumentException)
+            assertTrue(blankName is IllegalArgumentException)
+            verify(exactly = 0) { mockFirestore.collection(any()) }
         }
-    }
-
-    @Test
-    fun `givenBlankUserName_whenCreateClubWithOwner_thenThrowsIllegalArgumentException`() = runTest {
-        try {
-            dataSource.createClubWithOwner("My Club", "user-123", "", "john@test.com")
-            fail("Expected IllegalArgumentException")
-        } catch (e: IllegalArgumentException) {
-            // expected
-        }
-    }
-
-    @Test
-    fun `givenBlankUserEmail_whenCreateClubWithOwner_thenThrowsIllegalArgumentException`() = runTest {
-        try {
-            dataSource.createClubWithOwner("My Club", "user-123", "John", "")
-            fail("Expected IllegalArgumentException")
-        } catch (e: IllegalArgumentException) {
-            // expected
-        }
-    }
-
-    // --- Happy path tests ---
-
-    @Test
-    fun `givenValidInputs_whenCreateClubWithOwner_thenCreatesClubAndReturnsIt`() = runTest {
-        mockkObject(InvitationCodeGenerator)
-        mockkStatic("kotlinx.coroutines.tasks.TasksKt")
-
-        every { InvitationCodeGenerator.generate() } returns "ABCD1234"
-
-        val mockClubDocRef = mockk<DocumentReference>()
-        val mockMemberDocRef = mockk<DocumentReference>()
-        every { mockClubDocRef.id } returns "club-doc-id"
-        every { mockMemberDocRef.id } returns "user-123_club-doc-id"
-
-        val clubsCollection = mockk<CollectionReference>()
-        val membersCollection = mockk<CollectionReference>()
-        every { mockFirestore.collection("clubs") } returns clubsCollection
-        every { mockFirestore.collection("clubMembers") } returns membersCollection
-        every { clubsCollection.document() } returns mockClubDocRef
-        every { membersCollection.document("user-123_club-doc-id") } returns mockMemberDocRef
-
-        val voidTask1 = mockk<Task<Void>>()
-        val voidTask2 = mockk<Task<Void>>()
-        every { mockClubDocRef.set(any()) } returns voidTask1
-        every { mockMemberDocRef.set(any()) } returns voidTask2
-        coEvery { voidTask1.await() } returns mockk()
-        coEvery { voidTask2.await() } returns mockk()
-
-        val result = dataSource.createClubWithOwner("My Club", "user-123", "John", "john@test.com")
-
-        assertNotNull(result)
-        assertEquals("My Club", result.name)
-        assertEquals("ABCD1234", result.invitationCode)
-    }
 }

@@ -3,6 +3,7 @@ package com.jesuslcorominas.teamflowmanager.data.remote.di
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.AccountDeletionDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.AuthDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubDataSource
+import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubFunctionsDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubJoinDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubMemberDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.DynamicLinkDataSource
@@ -24,6 +25,7 @@ import com.jesuslcorominas.teamflowmanager.data.core.datasource.PresidentNotific
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.TeamDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.AccountDeletionDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.ClubFirestoreDataSourceImpl
+import com.jesuslcorominas.teamflowmanager.data.remote.datasource.ClubFunctionsDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.ClubJoinDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.ClubMemberFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.FirebaseAuthDataSourceImpl
@@ -93,6 +95,13 @@ actual val dataRemoteModule: Module =
         }
         single<ClubJoinDataSource> {
             ClubJoinDataSourceImpl(
+                httpClient = get(),
+                functionsBaseUrl = functionsBaseUrl(),
+                authDataSource = get(),
+            )
+        }
+        single<ClubFunctionsDataSource> {
+            ClubFunctionsDataSourceImpl(
                 httpClient = get(),
                 functionsBaseUrl = functionsBaseUrl(),
                 authDataSource = get(),

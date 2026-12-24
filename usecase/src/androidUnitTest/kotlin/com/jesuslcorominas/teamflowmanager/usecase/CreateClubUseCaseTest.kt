@@ -58,12 +58,7 @@ class CreateClubUseCaseTest {
         every { getCurrentUser() } returns flowOf(user)
         every { getTeam() } returns flowOf(null)
         coEvery {
-            clubRepository.createClubWithOwner(
-                clubName = clubName,
-                currentUserId = "user123",
-                currentUserName = "Test User",
-                currentUserEmail = "test@example.com"
-            )
+            clubRepository.createClub(clubName)
         } returns expectedClub
 
         // When
@@ -72,12 +67,7 @@ class CreateClubUseCaseTest {
         // Then
         assertEquals(expectedClub, result)
         coVerify {
-            clubRepository.createClubWithOwner(
-                clubName = clubName,
-                currentUserId = "user123",
-                currentUserName = "Test User",
-                currentUserEmail = "test@example.com"
-            )
+            clubRepository.createClub(clubName)
         }
         coVerify(exactly = 0) { updateTeam(any()) }
     }
@@ -110,12 +100,7 @@ class CreateClubUseCaseTest {
         every { getCurrentUser() } returns flowOf(user)
         every { getTeam() } returns flowOf(existingTeam)
         coEvery {
-            clubRepository.createClubWithOwner(
-                clubName = clubName,
-                currentUserId = "user123",
-                currentUserName = "Test User",
-                currentUserEmail = "test@example.com"
-            )
+            clubRepository.createClub(clubName)
         } returns expectedClub
         coEvery { updateTeam(any()) } returns Unit
 
@@ -177,5 +162,15 @@ class CreateClubUseCaseTest {
         createClubUseCase("Test Club")
 
         // Then - exception is thrown
+    }
+
+    @Test
+    fun `invoke should not call the server when the user lacks name or email`() = runTest {
+        val user = User(id = "user123", email = null, displayName = "Test User", photoUrl = null)
+        every { getCurrentUser() } returns flowOf(user)
+
+        runCatching { createClubUseCase("Test Club") }
+
+        coVerify(exactly = 0) { clubRepository.createClub(any()) }
     }
 }

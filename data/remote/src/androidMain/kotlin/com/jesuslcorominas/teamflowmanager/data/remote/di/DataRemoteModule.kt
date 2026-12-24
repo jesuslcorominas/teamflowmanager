@@ -7,6 +7,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.AccountDeletionDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.AuthDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubDataSource
+import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubFunctionsDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubJoinDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubMemberDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.DynamicLinkDataSource
@@ -31,6 +32,7 @@ import com.jesuslcorominas.teamflowmanager.data.remote.api.createShortLinkApi
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.AccountDeletionDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.AndroidFcmDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.ClubFirestoreDataSourceImpl
+import com.jesuslcorominas.teamflowmanager.data.remote.datasource.ClubFunctionsDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.ClubJoinDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.ClubMemberFirestoreDataSourceImpl
 import com.jesuslcorominas.teamflowmanager.data.remote.datasource.FcmNotificationTopicDataSourceImpl
@@ -91,6 +93,13 @@ internal val firebaseModule =
         }
         single<ClubJoinDataSource> {
             ClubJoinDataSourceImpl(
+                httpClient = get(),
+                functionsBaseUrl = functionsBaseUrl(),
+                authDataSource = get(),
+            )
+        }
+        single<ClubFunctionsDataSource> {
+            ClubFunctionsDataSourceImpl(
                 httpClient = get(),
                 functionsBaseUrl = functionsBaseUrl(),
                 authDataSource = get(),
