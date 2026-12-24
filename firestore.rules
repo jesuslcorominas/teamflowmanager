@@ -154,8 +154,14 @@ service cloud.firestore {
       // pendingCoachEmail to them.
       allow read: if isAuthenticated() && (resource == null || isCoachOrPresidentOf(resource.data));
 
+      // A team is only linked to a club whose owner or member is the one writing it.
+      function newClubIsWritersClub() {
+        let clubId = request.resource.data.get('clubId', null);
+        return clubId in [null, ''] || isClubOwner(clubId) || isClubMember(clubId);
+      }
+
       // A team is always created active: archiving it is an update, and only for a president.
-      allow create: if isAuthenticated() &&
+      allow create: if isAuthenticated() && newClubIsWritersClub() &&
         request.resource.data.get('archived', false) == false &&
         request.resource.data.get('archivedCoachId', null) == null && (
         request.resource.data.assignedCoachId == request.auth.uid || (
@@ -172,11 +178,12 @@ service cloud.firestore {
           request.resource.data.get('archivedCoachId', null) == resource.data.get('archivedCoachId', null);
       }
 
-      // A coach may link a team without club to one, but never move it to another: they could be
-      // president there and archive it.
+      // A coach may link a team without club to one of their own clubs, but never move it to
+      // another: they could be president there and archive it.
       function clubUnchangedOrFirstSet() {
-        return resource.data.get('clubId', null) in [null, ''] ||
-          request.resource.data.get('clubId', null) == resource.data.clubId;
+        return request.resource.data.get('clubId', null) == resource.data.get('clubId', null) || (
+          resource.data.get('clubId', null) in [null, ''] && newClubIsWritersClub()
+        );
       }
 
       function archivedTeamHasNoCoach() {

@@ -1,12 +1,12 @@
 'use strict';
 
-// Team rules: archive, unarchive and edits by coaches and presidents.
+// Team rules: archive, unarchive, the club a team belongs to and edits by coaches and presidents.
 
 const { describe, it, before, beforeEach, after } = require('node:test');
 const { deleteDoc, doc, setDoc, updateDoc } = require('firebase/firestore');
 const {
   createEnv, seed, dbAs, assertFails, assertSucceeds,
-  team, legacyTeam, U, standardWorld,
+  club, member, team, legacyTeam, U, standardWorld,
 } = require('./helpers');
 
 const archive = (coachId) => ({ archived: true, assignedCoachId: null, archivedCoachId: coachId });
@@ -68,6 +68,43 @@ describe('teams: archive and edit', () => {
 
   it('coach sets the club of a team that had none', async () => {
     await assertSucceeds(setDoc(doc(dbAs(env, U.coachA), 'teams/orphanA'), { clubId: 'club1' }, { merge: true }));
+  });
+
+  it('denies a coach linking their team without club to a club they do not belong to', async () => {
+    const db = dbAs(env, U.coachA);
+    await assertFails(setDoc(doc(db, 'teams/orphanA'), { clubId: 'club2' }, { merge: true }));
+  });
+
+  it('denies a user who is not a member linking their team to the club', async () => {
+    await seed(env, { 'teams/joinerTeam': team('joinerTeam', { assignedCoachId: 'joiner' }) });
+    const db = dbAs(env, 'joiner');
+    // Same write as TeamFirestoreDataSourceImpl.updateTeamClubId.
+    await assertFails(setDoc(doc(db, 'teams/joinerTeam'), { clubId: 'club1' }, { merge: true }));
+  });
+
+  it('owner links their team to the club they just created', async () => {
+    await seed(env, {
+      'clubs/newClub': club('newClub', 'founder'),
+      'clubMembers/founder_newClub': member('founder', 'newClub', ['Presidente']),
+      'teams/founderTeam': team('founderTeam', { assignedCoachId: 'founder' }),
+    });
+    const db = dbAs(env, 'founder');
+    await assertSucceeds(setDoc(doc(db, 'teams/founderTeam'), { clubId: 'newClub' }, { merge: true }));
+  });
+
+  it('coach creates a team in a club they belong to', async () => {
+    await assertSucceeds(setDoc(doc(dbAs(env, U.coachA), 'teams/newTeam'), team('newTeam', {
+      clubId: 'club1', assignedCoachId: U.coachA,
+    })));
+  });
+
+  it('denies creating a team in a club the writer does not belong to', async () => {
+    await assertFails(setDoc(doc(dbAs(env, U.outsider), 'teams/newTeam'), team('newTeam', {
+      clubId: 'club1', assignedCoachId: U.outsider,
+    })));
+    await assertFails(setDoc(doc(dbAs(env, U.coachC), 'teams/newTeam'), team('newTeam', {
+      clubId: 'club1', assignedCoachId: U.coachC,
+    })));
   });
 
   it('coach cannot change or remove a club already set', async () => {
