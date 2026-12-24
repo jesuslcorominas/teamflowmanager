@@ -92,6 +92,49 @@ describe('teams: archive and edit', () => {
     await assertSucceeds(setDoc(doc(db, 'teams/founderTeam'), { clubId: 'newClub' }, { merge: true }));
   });
 
+  it('owner links their team to their club before their membership exists', async () => {
+    await seed(env, {
+      'clubs/newClub': club('newClub', 'founder'),
+      'teams/founderTeam': team('founderTeam', { assignedCoachId: 'founder' }),
+    });
+    const db = dbAs(env, 'founder');
+    await assertSucceeds(setDoc(doc(db, 'teams/founderTeam'), { clubId: 'newClub' }, { merge: true }));
+  });
+
+  describe('a team whose club is empty or missing', () => {
+    beforeEach(async () => {
+      const { clubId, ...withoutClub } = team('noClubField', { assignedCoachId: U.coachA });
+      await seed(env, {
+        'teams/emptyClub': team('emptyClub', { clubId: '', assignedCoachId: U.coachA }),
+        'teams/noClubField': withoutClub,
+      });
+    });
+
+    it('coach links it to a club they belong to', async () => {
+      const db = dbAs(env, U.coachA);
+      await assertSucceeds(updateDoc(doc(db, 'teams/emptyClub'), { clubId: 'club1' }));
+      await assertSucceeds(updateDoc(doc(db, 'teams/noClubField'), { clubId: 'club1' }));
+    });
+
+    it('denies the coach linking it to a club they do not belong to', async () => {
+      const db = dbAs(env, U.coachA);
+      await assertFails(updateDoc(doc(db, 'teams/emptyClub'), { clubId: 'club2' }));
+      await assertFails(updateDoc(doc(db, 'teams/noClubField'), { clubId: 'club2' }));
+    });
+
+    it('coach keeps it without club', async () => {
+      const db = dbAs(env, U.coachA);
+      await assertSucceeds(updateDoc(doc(db, 'teams/emptyClub'), { clubId: null }));
+      await assertSucceeds(updateDoc(doc(db, 'teams/noClubField'), { name: 'Renamed' }));
+    });
+  });
+
+  it('coach creates a team with an empty club', async () => {
+    await assertSucceeds(setDoc(doc(dbAs(env, 'newCoach'), 'teams/newTeam'), team('newTeam', {
+      clubId: '', assignedCoachId: 'newCoach',
+    })));
+  });
+
   it('coach creates a team in a club they belong to', async () => {
     await assertSucceeds(setDoc(doc(dbAs(env, U.coachA), 'teams/newTeam'), team('newTeam', {
       clubId: 'club1', assignedCoachId: U.coachA,
