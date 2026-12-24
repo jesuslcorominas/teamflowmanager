@@ -12,7 +12,7 @@ App (CreateClubUseCase / RegenerateInvitationCodeUseCase / JoinClubByCodeUseCase
 Cloud Function (Admin SDK, one Firestore transaction per call)
     ├── clubs/{clubId}              the club; clubId picked by the server
     ├── clubMembers/{uid}_{clubId}  the creator as Presidente / the joiner as Coach or Staff
-    └── invitationCodes/{code}      { clubId, createdAt }: which club a code belongs to
+    └── invitationCodes/{code}      { clubId, createdAt, revokedAt? }: which club a code belongs to
 ```
 
 | Function | Body | Who | Result |
@@ -28,12 +28,15 @@ Cloud Function (Admin SDK, one Firestore transaction per call)
 - Each code has one document in `invitationCodes`, written in the same transaction as the club.
   A code already in the index, or already carried by a club, is never handed out again: the
   server draws another one (up to 5 times).
-- Renewing a code replaces the club's `invitationCode` and removes the previous index document,
-  so the previous code stops working.
+- Renewing a code replaces the club's `invitationCode` and marks the previous code revoked in
+  the index. A revoked code never resolves, even if another club carries it in its field, and is
+  never handed out again.
 - `joinClub` resolves a code through the index and checks the club still carries it. A club
   created before the index existed is found by its `invitationCode` field when exactly one club
   carries that code, and gets its index document in the same transaction as the membership.
-- Deleting an account that deletes a club also removes the club's index documents.
+- Club and membership documents carry no `id` field: the Android models take the id from the
+  document path (`@DocumentId`) and fail to map a document that stores one.
+- Deleting an account that deletes a club revokes the club's codes.
 
 ## App
 
@@ -41,7 +44,7 @@ Cloud Function (Admin SDK, one Firestore transaction per call)
   `regenerateInvitationCode`; `ClubJoinDataSourceImpl` calls `joinClub`. Both are used on Android
   and iOS.
 - `ClubFirestoreDataSourceImpl` only reads a club and edits its name and home ground.
-- After creating the club, `CreateClubUseCase` links the user's team to it, as before.
+- After creating the club, `CreateClubUseCase` links the user's team to it.
 
 ## Code
 

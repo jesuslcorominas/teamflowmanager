@@ -14,7 +14,7 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
 const { deleteJoinAttempts } = require('./joinClubCore');
-const { deleteClubInvitationCodes } = require('./clubCodesCore');
+const { revokeClubInvitationCodes } = require('./clubCodesCore');
 
 // Firestore caps a batch at 500 writes. Stay under it with room to spare so a
 // chunk that grows by a document or two cannot push a batch over the limit.
@@ -332,7 +332,7 @@ async function deleteClubRemains(db, clubId) {
   await deleteDocs(db, members.docs);
 
   await db.recursiveDelete(db.collection('presidentNotifications').doc(clubId));
-  await deleteClubInvitationCodes(db, clubId);
+  await revokeClubInvitationCodes(db, clubId);
   await db.recursiveDelete(db.collection('clubs').doc(clubId));
 }
 

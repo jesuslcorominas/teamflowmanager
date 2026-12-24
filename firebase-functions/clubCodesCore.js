@@ -19,23 +19,24 @@
  * Body: { clubId: string }
  * 200: { invitationCode }
  * 400 invalid-argument, 401, 403 forbidden (not the club owner), 404 not-found, 405, 500 internal
+ * The previous code is kept in the index as revoked.
  */
 
 const crypto = require('node:crypto');
 const {
   authenticate,
   resolveProfile,
+  isPlainId,
   HttpError,
   INVITATION_CODES_COLLECTION,
 } = require('./joinClubCore');
 
-// Readable characters without the ambiguous 0, O, 1, I and l: the alphabet the app used.
+// Readable characters, without the ambiguous 0, O, 1, I and l.
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const CODE_LENGTH = 8;
 const MAX_CODE_ATTEMPTS = 5;
 
 const MAX_NAME_LENGTH = 100;
-const MAX_ID_LENGTH = 128;
 
 const ROLE_PRESIDENTE = 'Presidente';
 
@@ -76,15 +77,15 @@ function createCreateClubHandler({
     return db.runTransaction(async (tx) => {
       const invitationCode = await pickFreeCode(tx, db, generateCode);
 
-      const club = { id: clubId, ownerId: uid, name, invitationCode, homeGround: null };
-      tx.create(clubRef, club);
+      // No `id` field: the Android models take the id from the document (@DocumentId),
+      // and a stored `id` makes them fail to map the document.
+      tx.create(clubRef, { ownerId: uid, name, invitationCode, homeGround: null });
       tx.create(db.collection(INVITATION_CODES_COLLECTION).doc(invitationCode), {
         clubId,
         createdAt: now(),
       });
       const memberId = `${uid}_${clubId}`;
       tx.set(db.collection('clubMembers').doc(memberId), {
-        id: memberId,
         userId: uid,
         name: profile.name,
         email: profile.email,
@@ -137,8 +138,10 @@ function createRegenerateInvitationCodeHandler({
         clubId,
         createdAt: now(),
       });
-      if (previous && previous.exists && previous.data().clubId === clubId) {
-        tx.delete(previousRef);
+      // The previous code stays in the index, revoked, so it never resolves again: not even
+      // when another club carries it in its field.
+      if (previousRef && (!previous.exists || previous.data().clubId === clubId)) {
+        tx.set(previousRef, { clubId, revokedAt: now() }, { merge: true });
       }
 
       return { invitationCode };
@@ -163,12 +166,19 @@ async function pickFreeCode(tx, db, generateCode) {
   throw new Error('No free invitation code after several attempts');
 }
 
-/** Account deletion removes the index documents of a club it deletes. */
-async function deleteClubInvitationCodes(db, clubId) {
+/**
+ * Account deletion revokes the codes of a club it deletes. The index documents stay, with
+ * only the club id and dates, so those codes are never handed out or resolved again.
+ */
+async function revokeClubInvitationCodes(db, clubId, nowMs = Date.now()) {
   const snapshot = await db.collection(INVITATION_CODES_COLLECTION).where('clubId', '==', clubId).get();
   if (snapshot.empty) return;
   const batch = db.batch();
-  snapshot.docs.forEach((doc) => batch.delete(doc.ref));
+  snapshot.docs.forEach((doc) => {
+    if (doc.data().revokedAt === undefined || doc.data().revokedAt === null) {
+      batch.update(doc.ref, { revokedAt: nowMs });
+    }
+  });
   await batch.commit();
 }
 
@@ -219,15 +229,10 @@ function plainId(raw) {
   return raw;
 }
 
-function isPlainId(value) {
-  return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID_LENGTH &&
-    !value.includes('/') && value !== '.' && value !== '..' && !/^__.*__$/.test(value);
-}
-
 module.exports = {
   createCreateClubHandler,
   createRegenerateInvitationCodeHandler,
-  deleteClubInvitationCodes,
+  revokeClubInvitationCodes,
   generateInvitationCode,
   CODE_ALPHABET,
   CODE_LENGTH,

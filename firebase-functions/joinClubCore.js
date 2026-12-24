@@ -28,8 +28,9 @@ const ATTEMPT_WINDOW_MS = 60 * 60 * 1000;
 
 const ATTEMPTS_COLLECTION = 'joinClubAttempts';
 
-// One document per code, id = the code, { clubId, createdAt }. Written only by the server
-// (clubCodesCore.js on create and regenerate, and here for clubs created before the index).
+// One document per code, id = the code, { clubId, createdAt, revokedAt? }. Written only by
+// the server (clubCodesCore.js on create, regenerate and account deletion, and here for clubs
+// created before the index). A revoked code never resolves and is never handed out again.
 const INVITATION_CODES_COLLECTION = 'invitationCodes';
 
 class HttpError extends Error {
@@ -77,12 +78,19 @@ function createJoinClubHandler({ getDb, verifyIdToken, getUser, now = Date.now }
         throw new HttpError(404, 'invalid-code');
       }
 
+      // The attempt is given back only when the code took the caller to its club: a code the
+      // transaction turns down still counts.
+      let result;
       try {
-        const result = await joinInTransaction(db, decoded.uid, profile, clubId, code, now());
-        return res.status(200).json(result);
-      } finally {
-        await releaseAttempt(db, decoded.uid);
+        result = await joinInTransaction(db, decoded.uid, profile, clubId, code, now());
+      } catch (error) {
+        if (error instanceof HttpError && error.code === 'already-member') {
+          await releaseAttempt(db, decoded.uid);
+        }
+        throw error;
       }
+      await releaseAttempt(db, decoded.uid);
+      return res.status(200).json(result);
     } catch (error) {
       if (error instanceof HttpError) {
         return res.status(error.status).json({ error: error.code });
@@ -192,16 +200,22 @@ async function releaseAttempt(db, uid) {
 async function findClubIdByCode(db, code) {
   const indexed = await db.collection(INVITATION_CODES_COLLECTION).doc(code).get();
   if (indexed.exists) {
-    const clubId = indexed.data().clubId;
-    return isPlainId(clubId) ? clubId : null;
+    const data = indexed.data();
+    return !isRevoked(data) && isPlainId(data.clubId) ? data.clubId : null;
   }
   const snapshot = await db.collection('clubs').where('invitationCode', '==', code).limit(2).get();
   return snapshot.size === 1 ? snapshot.docs[0].id : null;
 }
 
+/** A renewed code keeps its index document, marked revoked, so it never resolves again. */
+function isRevoked(indexData) {
+  return indexData.revokedAt !== undefined && indexData.revokedAt !== null;
+}
+
+/** A single document id: no path separators and none of the ids Firestore reserves. */
 function isPlainId(value) {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 &&
-    !value.includes('/') && value !== '.' && value !== '..';
+    !value.includes('/') && value !== '.' && value !== '..' && !/^__.*__$/.test(value);
 }
 
 function hasNoClub(teamData) {
@@ -233,7 +247,8 @@ async function joinInTransaction(db, uid, profile, clubId, code, nowMs) {
     if (!clubSnapshot.exists || clubSnapshot.data().invitationCode !== code) {
       throw new HttpError(404, 'invalid-code');
     }
-    if (codeSnapshot.exists && codeSnapshot.data().clubId !== clubId) {
+    if (codeSnapshot.exists &&
+      (codeSnapshot.data().clubId !== clubId || isRevoked(codeSnapshot.data()))) {
       throw new HttpError(404, 'invalid-code');
     }
     if (!codeSnapshot.exists) {
@@ -266,8 +281,8 @@ async function joinInTransaction(db, uid, profile, clubId, code, nowMs) {
       tx.update(memberRef, { roles });
     } else {
       roles = [teamWithoutClub ? ROLE_COACH : ROLE_STAFF];
+      // No `id` field: the Android model takes it from the document (@DocumentId).
       tx.set(memberRef, {
-        id: memberId,
         userId: uid,
         name: profile.name,
         email: profile.email,
@@ -294,6 +309,7 @@ module.exports = {
   deleteJoinAttempts,
   authenticate,
   resolveProfile,
+  isPlainId,
   HttpError,
   MAX_FAILED_ATTEMPTS,
   ATTEMPT_WINDOW_MS,

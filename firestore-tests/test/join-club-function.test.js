@@ -203,8 +203,8 @@ describe('join club by invitation code (server)', () => {
       const res = await join('joiner', 'ABCD2345');
       assert.equal(res.statusCode, 200);
       assert.deepEqual(res.body, { clubId: 'club1', roles: ['Staff'], linkedTeamId: null });
+      // No id field: the Android model reads the id from the document path.
       assert.deepEqual((await read('clubMembers/joiner_club1')).data(), {
-        id: 'joiner_club1',
         userId: 'joiner',
         name: 'User joiner',
         email: 'joiner@example.test',
@@ -367,6 +367,30 @@ describe('join club by invitation code (server)', () => {
       const res = await join('joiner', 'ABCD2345');
       assert.equal(res.statusCode, 404);
       assert.equal((await read('clubMembers/joiner_club1')).exists, false);
+    });
+
+    it('answers invalid-code for a revoked code, even when another club carries it', async () => {
+      await seed(env, {
+        'clubs/club1': { ...club('club1', 'owner'), invitationCode: 'NEWC2345' },
+        'invitationCodes/ABCD2345': { clubId: 'club1', createdAt: NOW, revokedAt: NOW },
+        'clubs/copycat': { ...club('copycat', 'other'), invitationCode: 'ABCD2345' },
+        'teams/orphan': team('orphan', { assignedCoachId: 'joiner' }),
+      });
+      const res = await join('joiner', 'ABCD2345');
+      assert.equal(res.statusCode, 404);
+      assert.deepEqual(res.body, { error: 'invalid-code' });
+      assert.equal((await read('clubMembers/joiner_copycat')).exists, false);
+      assert.equal((await read('teams/orphan')).data().clubId, null);
+      assert.equal((await read('invitationCodes/ABCD2345')).data().clubId, 'club1');
+    });
+
+    it('keeps the attempt counted when the code is turned down inside the join', async () => {
+      await seed(env, {
+        'clubs/club1': { ...club('club1', 'owner'), invitationCode: 'NEWC2345' },
+        'invitationCodes/ABCD2345': { clubId: 'club1', createdAt: NOW },
+      });
+      assert.equal((await join('joiner', 'ABCD2345')).statusCode, 404);
+      assert.equal((await read('joinClubAttempts/joiner')).data().failures, 1);
     });
 
     it('answers invalid-code when the index points to a missing club or to a path', async () => {

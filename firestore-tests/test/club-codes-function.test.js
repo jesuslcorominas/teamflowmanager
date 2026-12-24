@@ -10,7 +10,7 @@ const admin = require('firebase-admin');
 const {
   createCreateClubHandler,
   createRegenerateInvitationCodeHandler,
-  deleteClubInvitationCodes,
+  revokeClubInvitationCodes,
   generateInvitationCode,
   CODE_ALPHABET,
   CODE_LENGTH,
@@ -151,11 +151,11 @@ describe('club creation and invitation codes (server)', () => {
       assert.equal(name, 'New club');
       assert.match(invitationCode, CODE_PATTERN);
 
+      // No id fields: the Android models read the id from the document path.
       assert.deepEqual((await read(`clubs/${id}`)).data(), {
-        id, ownerId: 'creator', name: 'New club', invitationCode, homeGround: null,
+        ownerId: 'creator', name: 'New club', invitationCode, homeGround: null,
       });
       assert.deepEqual((await read(`clubMembers/creator_${id}`)).data(), {
-        id: `creator_${id}`,
         userId: 'creator',
         name: 'User creator',
         email: 'creator@example.test',
@@ -220,11 +220,14 @@ describe('club creation and invitation codes (server)', () => {
     });
 
     it('fails without writing when no free code turns up', async () => {
-      const res = await create('creator', { name: 'New club' }, { generateCode: () => 'ABCD2345' });
+      let draws = 0;
+      const res = await create('creator', { name: 'New club' }, {
+        generateCode: () => { draws += 1; return 'ABCD2345'; },
+      });
       assert.equal(res.statusCode, 500);
+      assert.equal(draws, MAX_CODE_ATTEMPTS);
       assert.equal(await count('clubs'), 1);
       assert.equal(await count('clubMembers'), 2);
-      assert.ok(MAX_CODE_ATTEMPTS > 1);
     });
 
     it('gives each of two parallel creations its own code', async () => {
@@ -248,7 +251,15 @@ describe('club creation and invitation codes (server)', () => {
       assert.deepEqual(res.body, { invitationCode: 'NEWC2345' });
       assert.equal((await read('clubs/club1')).data().invitationCode, 'NEWC2345');
       assert.deepEqual((await read('invitationCodes/NEWC2345')).data(), { clubId: 'club1', createdAt: NOW });
-      assert.equal((await read('invitationCodes/ABCD2345')).exists, false);
+      assert.deepEqual((await read('invitationCodes/ABCD2345')).data(), {
+        clubId: 'club1', createdAt: NOW, revokedAt: NOW,
+      });
+    });
+
+    it('never hands out a revoked code again', async () => {
+      await regenerate('owner', 'club1', { generateCode: codesInOrder('NEWC2345') });
+      const res = await create('creator', { name: 'New club' }, { generateCode: codesInOrder('ABCD2345', 'WXYZ6789') });
+      assert.equal(res.body.invitationCode, 'WXYZ6789');
     });
 
     it('renews a club that had no index document yet', async () => {
@@ -257,6 +268,14 @@ describe('club creation and invitation codes (server)', () => {
       assert.equal(res.statusCode, 200);
       assert.equal((await read('clubs/legacy')).data().invitationCode, 'NEWC2345');
       assert.equal((await read('invitationCodes/NEWC2345')).data().clubId, 'legacy');
+      assert.deepEqual((await read('invitationCodes/LGCY2345')).data(), { clubId: 'legacy', revokedAt: NOW });
+    });
+
+    it('leaves alone the index of another club that carries the same previous code', async () => {
+      await seed(env, { 'clubs/copycat': { ...club('copycat', 'owner2'), invitationCode: 'ABCD2345' } });
+      const res = await regenerate('owner2', 'copycat', { generateCode: codesInOrder('NEWC2345') });
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual((await read('invitationCodes/ABCD2345')).data(), { clubId: 'club1', createdAt: NOW });
     });
 
     it('only lets the owner renew the code', async () => {
@@ -297,12 +316,16 @@ describe('club creation and invitation codes (server)', () => {
   });
 
   describe('account deletion', () => {
-    it('removes the index documents of a deleted club and keeps the others', async () => {
-      await seed(env, { 'invitationCodes/QTHR2345': { clubId: 'club2', createdAt: NOW } });
-      await deleteClubInvitationCodes(db, 'club1');
-      assert.equal((await read('invitationCodes/ABCD2345')).exists, false);
-      assert.equal((await read('invitationCodes/QTHR2345')).exists, true);
-      await deleteClubInvitationCodes(db, 'club1');
+    it('revokes the codes of a deleted club and keeps the others', async () => {
+      await seed(env, {
+        'invitationCodes/QTHR2345': { clubId: 'club2', createdAt: NOW },
+        'invitationCodes/OLDC2345': { clubId: 'club1', createdAt: NOW - 1, revokedAt: NOW - 1 },
+      });
+      await revokeClubInvitationCodes(db, 'club1', NOW);
+      assert.deepEqual((await read('invitationCodes/ABCD2345')).data(), { clubId: 'club1', createdAt: NOW, revokedAt: NOW });
+      assert.equal((await read('invitationCodes/OLDC2345')).data().revokedAt, NOW - 1);
+      assert.deepEqual((await read('invitationCodes/QTHR2345')).data(), { clubId: 'club2', createdAt: NOW });
+      await revokeClubInvitationCodes(db, 'missing', NOW);
     });
   });
 });
