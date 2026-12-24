@@ -21,6 +21,11 @@ exports.deleteAccount = require('./accountDeletion').deleteAccount;
 // the membership, so clients never read clubs they do not belong to.
 exports.joinClub = require('./joinClub').joinClub;
 
+// Creating a club and renewing its invitation code: the server picks the club id and a
+// code no other club has.
+exports.createClub = require('./clubCodes').createClub;
+exports.regenerateInvitationCode = require('./clubCodes').regenerateInvitationCode;
+
 // Notifications sent on behalf of an authenticated caller.
 exports.notifyClubMember = require('./notifications').notifyClubMember;
 exports.claimDeviceToken = require('./notifications').claimDeviceToken;

@@ -28,6 +28,10 @@ const ATTEMPT_WINDOW_MS = 60 * 60 * 1000;
 
 const ATTEMPTS_COLLECTION = 'joinClubAttempts';
 
+// One document per code, id = the code, { clubId, createdAt }. Written only by the server
+// (clubCodesCore.js on create and regenerate, and here for clubs created before the index).
+const INVITATION_CODES_COLLECTION = 'invitationCodes';
+
 class HttpError extends Error {
   constructor(status, code) {
     super(code);
@@ -68,13 +72,13 @@ function createJoinClubHandler({ getDb, verifyIdToken, getUser, now = Date.now }
       // limit, so parallel requests cannot all slip past it. Only an unknown code keeps it.
       await reserveAttempt(db, decoded.uid, now());
 
-      const club = await findClubByCode(db, code);
-      if (!club) {
+      const clubId = await findClubIdByCode(db, code);
+      if (!clubId) {
         throw new HttpError(404, 'invalid-code');
       }
 
       try {
-        const result = await joinInTransaction(db, decoded.uid, profile, club.id);
+        const result = await joinInTransaction(db, decoded.uid, profile, clubId, code, now());
         return res.status(200).json(result);
       } finally {
         await releaseAttempt(db, decoded.uid);
@@ -181,9 +185,23 @@ async function releaseAttempt(db, uid) {
   }
 }
 
-async function findClubByCode(db, code) {
-  const snapshot = await db.collection('clubs').where('invitationCode', '==', code).limit(1).get();
-  return snapshot.empty ? null : snapshot.docs[0];
+/**
+ * The club a code belongs to, or null. The index decides; a club created before the index
+ * existed is found by its field only when exactly one club carries the code.
+ */
+async function findClubIdByCode(db, code) {
+  const indexed = await db.collection(INVITATION_CODES_COLLECTION).doc(code).get();
+  if (indexed.exists) {
+    const clubId = indexed.data().clubId;
+    return isPlainId(clubId) ? clubId : null;
+  }
+  const snapshot = await db.collection('clubs').where('invitationCode', '==', code).limit(2).get();
+  return snapshot.size === 1 ? snapshot.docs[0].id : null;
+}
+
+function isPlainId(value) {
+  return typeof value === 'string' && value.length > 0 && value.length <= 128 &&
+    !value.includes('/') && value !== '.' && value !== '..';
 }
 
 function hasNoClub(teamData) {
@@ -195,20 +213,46 @@ function hasNoClub(teamData) {
  * Membership and team link are written together or not at all. The role is
  * decided here: Coach when the caller has a team without club, Staff otherwise.
  * Existing roles are kept, Presidente included.
+ *
+ * The club must still carry the code and the index must point to it; a club found
+ * by its field gets its index document here, in the same transaction.
  */
-async function joinInTransaction(db, uid, profile, clubId) {
+async function joinInTransaction(db, uid, profile, clubId, code, nowMs) {
   const memberId = `${uid}_${clubId}`;
   const memberRef = db.collection('clubMembers').doc(memberId);
+  const clubRef = db.collection('clubs').doc(clubId);
+  const codeRef = db.collection(INVITATION_CODES_COLLECTION).doc(code);
   const teamsQuery = db.collection('teams').where('assignedCoachId', '==', uid);
 
   return db.runTransaction(async (tx) => {
+    const clubSnapshot = await tx.get(clubRef);
+    const codeSnapshot = await tx.get(codeRef);
     const memberSnapshot = await tx.get(memberRef);
     const teamsSnapshot = await tx.get(teamsQuery);
+
+    if (!clubSnapshot.exists || clubSnapshot.data().invitationCode !== code) {
+      throw new HttpError(404, 'invalid-code');
+    }
+    if (codeSnapshot.exists && codeSnapshot.data().clubId !== clubId) {
+      throw new HttpError(404, 'invalid-code');
+    }
+    if (!codeSnapshot.exists) {
+      const carriers = await tx.get(
+        db.collection('clubs').where('invitationCode', '==', code).limit(2),
+      );
+      if (carriers.size !== 1 || carriers.docs[0].id !== clubId) {
+        throw new HttpError(404, 'invalid-code');
+      }
+    }
 
     const teamWithoutClub = teamsSnapshot.docs.find((doc) => hasNoClub(doc.data())) || null;
 
     if (memberSnapshot.exists && !teamWithoutClub) {
       throw new HttpError(409, 'already-member');
+    }
+
+    if (!codeSnapshot.exists) {
+      tx.set(codeRef, { clubId, createdAt: nowMs });
     }
 
     if (teamWithoutClub) {
@@ -248,7 +292,11 @@ async function deleteJoinAttempts(db, uid) {
 module.exports = {
   createJoinClubHandler,
   deleteJoinAttempts,
+  authenticate,
+  resolveProfile,
+  HttpError,
   MAX_FAILED_ATTEMPTS,
   ATTEMPT_WINDOW_MS,
   ATTEMPTS_COLLECTION,
+  INVITATION_CODES_COLLECTION,
 };
