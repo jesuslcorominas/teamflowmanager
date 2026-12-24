@@ -1262,6 +1262,28 @@ class MatchCreationWizardViewModelTest {
     }
 
     @Test
+    fun `team loads without home ground when its club cannot be read`() = runTest(testDispatcher) {
+        // Given
+        val mockTeam = mockk<com.jesuslcorominas.teamflowmanager.domain.model.Team>()
+        every { mockTeam.teamType } returns mockk()
+        every { mockTeam.teamType.players } returns 7
+        every { mockTeam.clubId } returns "club-unreadable"
+        val error = IllegalStateException("club read failed")
+        coEvery { getClubByIdUseCase.invoke("club-unreadable") } throws error
+        every { getTeamUseCase.invoke() } returns flowOf(mockTeam)
+
+        // When
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // Then
+        assertEquals(7, viewModel.getTeamTypePlayerCount())
+        assertNull(viewModel.homeGround.value)
+        assertTrue(viewModel.uiState.value is MatchCreationWizardUiState.Ready)
+        verify { crashReporter.recordException(error) }
+    }
+
+    @Test
     fun `hasUnsavedChanges returns true when startingLineupIds changed`() = runTest(testDispatcher) {
         // Given
         val matchId = "55"

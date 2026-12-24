@@ -4,7 +4,9 @@ import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.ClubFirestoreModel
 import com.jesuslcorominas.teamflowmanager.data.remote.util.InvitationCodeGenerator
 import io.mockk.coEvery
@@ -18,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -37,6 +40,7 @@ class ClubFirestoreDataSourceImplTest {
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
         every { Log.w(any(), any<String>()) } returns 0
+        every { Log.w(any(), any<String>(), any()) } returns 0
         every { Log.e(any(), any<String>()) } returns 0
         every { Log.e(any(), any(), any()) } returns 0
         every { Log.i(any(), any()) } returns 0
@@ -119,5 +123,37 @@ class ClubFirestoreDataSourceImplTest {
         assertNotNull(result)
         assertEquals("My Club", result.name)
         assertEquals("ABCD1234", result.invitationCode)
+    }
+
+    // --- getClubById ---
+
+    private fun givenClubReadFails(error: Exception) {
+        mockkStatic("kotlinx.coroutines.tasks.TasksKt")
+        val clubsCollection = mockk<CollectionReference>()
+        val clubDocRef = mockk<DocumentReference>()
+        val readTask = mockk<Task<DocumentSnapshot>>()
+        every { mockFirestore.collection("clubs") } returns clubsCollection
+        every { clubsCollection.document("club-1") } returns clubDocRef
+        every { clubDocRef.get() } returns readTask
+        coEvery { readTask.await() } throws error
+    }
+
+    @Test
+    fun `givenFirestoreDeniesTheRead_whenGetClubById_thenReturnsNull`() = runTest {
+        givenClubReadFails(mockk<FirebaseFirestoreException>(relaxed = true))
+
+        assertNull(dataSource.getClubById("club-1"))
+    }
+
+    @Test
+    fun `givenANonFirestoreError_whenGetClubById_thenRethrows`() = runTest {
+        givenClubReadFails(IllegalStateException("boom"))
+
+        try {
+            dataSource.getClubById("club-1")
+            fail("Expected IllegalStateException")
+        } catch (e: IllegalStateException) {
+            assertEquals("boom", e.message)
+        }
     }
 }
