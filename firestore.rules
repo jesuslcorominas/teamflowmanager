@@ -357,18 +357,45 @@ service cloud.firestore {
     // =======================================================================
 
     match /fcmTokens/{tokenId} {
-      // Any authenticated user can read (needed for cross-user device cleanup:
-      // SyncFcmTokenUseCase queries all docs with the same device token to
-      // remove subscriptions belonging to previous users on the same device).
-      allow read: if isAuthenticated();
+      // Each user only reaches their own documents. The id is
+      // <uid>_<last 16 characters of the token> and Firebase uids carry no '_'.
+      // Get and delete check the id, not resource, so the owner can read or
+      // delete an id that does not exist yet (sign-out after the token is gone).
+      // Cleanup of other users' tokens on a shared device runs server side
+      // (claimDeviceToken).
+      function isOwnTokenId(id) {
+        return id.split('_')[0] == request.auth.uid;
+      }
 
-      // Only the token owner can write their own doc.
+      allow get, delete: if isAuthenticated() && isOwnTokenId(tokenId);
+
+      // Queries must filter on the caller's own userId.
+      allow list: if isAuthenticated() && resource.data.userId == request.auth.uid;
+
+      // The id the app builds from the token: <uid>_<last 16 characters>,
+      // or the whole token when it is shorter.
+      function tokenIdFor(token) {
+        return request.auth.uid + '_' +
+          (token.size() > 16 ? token[token.size() - 16:token.size()] : token);
+      }
+
+      // Same fields AndroidFcmDataSourceImpl and FcmTokenFirestoreModel write.
+      function isValidTokenDoc(data) {
+        return data.keys().hasOnly(['userId', 'token', 'platform', 'topic', 'updatedAt']) &&
+          data.userId == request.auth.uid &&
+          data.token is string &&
+          data.token.size() > 0 &&
+          data.token.size() <= 4096 &&
+          tokenId == tokenIdFor(data.token) &&
+          (!('platform' in data) || (data.platform is string && data.platform.size() <= 16)) &&
+          (!('topic' in data) || data.topic == null ||
+            (data.topic is string && data.topic.size() <= 140)) &&
+          (!('updatedAt' in data) || data.updatedAt is number);
+      }
+
       allow create, update: if isAuthenticated() &&
-        request.auth.uid == request.resource.data.userId;
-
-      // Any authenticated user can delete (needed for device cleanup: the
-      // current user deletes stale docs that belong to previous users).
-      allow delete: if isAuthenticated();
+        isOwnTokenId(tokenId) &&
+        isValidTokenDoc(request.resource.data);
     }
 
     // =======================================================================
