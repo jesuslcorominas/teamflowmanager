@@ -2,9 +2,10 @@
 
 // Club flows the app performs today (Android and iOS data sources share the same writes).
 
+const assert = require('node:assert/strict');
 const { describe, it, before, beforeEach, after } = require('node:test');
 const {
-  collection, doc, getDocs, query, setDoc, updateDoc, where,
+  collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where,
 } = require('firebase/firestore');
 const {
   createEnv, seed, dbAs, assertFails, assertSucceeds,
@@ -36,23 +37,64 @@ describe('club flows', () => {
     });
   });
 
-  describe('join by invitation code (JoinClubByCodeUseCaseImpl)', () => {
-    it('finds the club by invitation code before being a member', async () => {
-      const db = dbAs(env, 'joiner');
-      await assertSucceeds(getDocs(query(collection(db, 'clubs'), where('invitationCode', '==', 'CODE-club1'))));
+  describe('club documents are read by their owner and members', () => {
+    it('owner reads the club', async () => {
+      await assertSucceeds(getDoc(doc(dbAs(env, U.owner), 'clubs/club1')));
     });
 
-    it('joins as Coach linking their team without club', async () => {
+    it('owner reads a club they just created before their membership exists', async () => {
+      await seed(env, { 'clubs/newClub': club('newClub', 'founder') });
+      await assertSucceeds(getDoc(doc(dbAs(env, 'founder'), 'clubs/newClub')));
+    });
+
+    it('a member reads the club', async () => {
+      await assertSucceeds(getDoc(doc(dbAs(env, U.coachA), 'clubs/club1')));
+      await assertSucceeds(getDoc(doc(dbAs(env, U.staff), 'clubs/club1')));
+    });
+
+    it('denies reading the club to a user who is not a member', async () => {
+      await assertFails(getDoc(doc(dbAs(env, U.outsider), 'clubs/club1')));
+    });
+
+    it('denies reading a club to a member of another club', async () => {
+      await assertFails(getDoc(doc(dbAs(env, U.coachC), 'clubs/club1')));
+    });
+
+    it('denies listing all clubs to a user who is not a member', async () => {
+      await assertFails(getDocs(collection(dbAs(env, U.outsider), 'clubs')));
+    });
+
+    it('denies listing the clubs of another owner', async () => {
+      const db = dbAs(env, U.outsider);
+      await assertFails(getDocs(query(collection(db, 'clubs'), where('ownerId', '==', U.owner))));
+    });
+
+    it('denies reading a club that does not exist to a user who is not a member', async () => {
+      await assertFails(getDoc(doc(dbAs(env, U.outsider), 'clubs/missingClub')));
+    });
+
+    it('a user who keeps a membership of a deleted club reads it as missing', async () => {
+      await seed(env, { 'clubMembers/leftover_goneClub': member('leftover', 'goneClub', ['Coach']) });
+      const snapshot = await assertSucceeds(getDoc(doc(dbAs(env, 'leftover'), 'clubs/goneClub')));
+      assert.equal(snapshot.exists(), false);
+    });
+  });
+
+  describe('join by invitation code (joinClub function)', () => {
+    it('denies looking a club up by invitation code to a user who is not a member', async () => {
+      const db = dbAs(env, 'joiner');
+      await assertFails(getDocs(query(collection(db, 'clubs'), where('invitationCode', '==', 'CODE-club1'))));
+    });
+
+    it('denies creating their own Coach membership from the client', async () => {
       await seed(env, { 'teams/orphanTeam': team('orphanTeam', { assignedCoachId: 'joiner' }) });
       const db = dbAs(env, 'joiner');
-      // TeamFirestoreDataSourceImpl.updateTeamClubId: set merge with the club id.
-      await assertSucceeds(setDoc(doc(db, 'teams/orphanTeam'), { clubId: 'club1' }, { merge: true }));
-      await assertSucceeds(setDoc(doc(db, 'clubMembers/joiner_club1'), member('joiner', 'club1', ['Coach'])));
+      await assertFails(setDoc(doc(db, 'clubMembers/joiner_club1'), member('joiner', 'club1', ['Coach'])));
     });
 
-    it('joins as Staff when they have no team', async () => {
+    it('denies creating their own Staff membership from the client', async () => {
       const db = dbAs(env, 'joiner');
-      await assertSucceeds(setDoc(doc(db, 'clubMembers/joiner_club1'), member('joiner', 'club1', ['Staff'])));
+      await assertFails(setDoc(doc(db, 'clubMembers/joiner_club1'), member('joiner', 'club1', ['Staff'])));
     });
 
     it('keeps rejecting a full set over an existing membership of a non-owner (current behaviour)', async () => {
@@ -72,9 +114,9 @@ describe('club flows', () => {
       await assertFails(updateDoc(doc(db, 'teams/openTeam'), { assignedCoachId: 'invitee' }));
     });
 
-    it('creates the invited user membership as Coach', async () => {
+    it('denies the invited user creating their own Coach membership', async () => {
       const db = dbAs(env, 'invitee');
-      await assertSucceeds(setDoc(doc(db, 'clubMembers/invitee_club1'), member('invitee', 'club1', ['Coach'])));
+      await assertFails(setDoc(doc(db, 'clubMembers/invitee_club1'), member('invitee', 'club1', ['Coach'])));
     });
   });
 
