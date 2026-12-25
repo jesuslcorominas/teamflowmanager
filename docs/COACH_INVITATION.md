@@ -38,6 +38,10 @@ invitación se resuelve en su propia transacción:
 - **Ya era su equipo:** se borran la invitación y `pendingCoachEmail`, y se completa la ficha `Coach` si faltaba. Si la invitación ya se aceptó en otra llamada, la respuesta con `teamId` también es aceptada.
 - **Se salta**, sin escribir nada: el equipo no existe, está archivado, es de otro club o ya
   tiene otro entrenador. La invitación queda para que la resuelva el Presidente.
+- **Se salta también sin `teamId`** (inicio de sesión, sin acción del usuario) si la invitación es
+  de un club donde el usuario no tiene ficha y ya pertenece a otro club: nadie entra en un club
+  que no ha elegido. Desde el enlace (con `teamId`) sí se acepta. Si un usuario nuevo tiene invitaciones de dos clubes, al iniciar sesión
+  entra en el primero (por id de equipo); la del otro club solo se acepta desde su enlace.
 
 El correo se compara sin mayúsculas ni espacios en los extremos. Sin `teamId`, la búsqueda se
 hace por el correo tal como lo trae el token y en minúsculas, así que una invitación guardada

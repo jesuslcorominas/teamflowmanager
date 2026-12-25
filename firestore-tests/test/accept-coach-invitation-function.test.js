@@ -242,6 +242,15 @@ describe('accept coach invitation (server)', () => {
       assert.deepEqual(await data('clubMembers/invited_club1'), existing);
     });
 
+    it('accepts the invitation of the link even when the user belongs to another club', async () => {
+      await seed(env, { 'clubMembers/invited_club2': member('invited', 'club2', ['Presidente']) });
+
+      const res = await accept('invited', { teamId: 'teamA' });
+
+      assert.deepEqual(res.body, { acceptedTeamIds: ['teamA'], skippedTeamIds: [] });
+      assert.deepEqual((await data('clubMembers/invited_club1')).roles, ['Coach']);
+    });
+
     it('takes the uid from the token, never from the body', async () => {
       await accept('invited', { teamId: 'teamA', uid: 'someoneElse', userId: 'someoneElse' });
       assert.equal((await data('teams/teamA')).assignedCoachId, 'invited');
@@ -329,9 +338,8 @@ describe('accept coach invitation (server)', () => {
   describe('without teamId', () => {
     it('resolves every assignment of the email and reports the skipped ones', async () => {
       await seed(env, {
-        'clubMembers/owner2_club2': member('owner2', 'club2', ['Presidente']),
-        'teams/teamB': team('teamB', { clubId: 'club2', pendingCoachEmail: 'invited@example.test' }),
-        'pendingCoachAssignments/teamB': pendingAssignment('teamB', 'club2', 'invited@example.test'),
+        'teams/teamB': team('teamB', { clubId: 'club1', pendingCoachEmail: 'invited@example.test' }),
+        'pendingCoachAssignments/teamB': pendingAssignment('teamB', 'club1', 'invited@example.test'),
         'teams/teamC': team('teamC', { clubId: 'club1', assignedCoachId: 'coachC' }),
         'pendingCoachAssignments/teamC': pendingAssignment('teamC', 'club1', 'invited@example.test'),
         'teams/teamD': team('teamD', { clubId: 'club1', pendingCoachEmail: 'other@example.test' }),
@@ -348,15 +356,52 @@ describe('accept coach invitation (server)', () => {
       assert.equal((await data('teams/teamC')).assignedCoachId, 'coachC');
       assert.equal((await data('teams/teamD')).assignedCoachId, null);
       assert.deepEqual((await data('clubMembers/invited_club1')).roles, ['Coach']);
-      assert.deepEqual((await data('clubMembers/invited_club2')).roles, ['Coach']);
       assert.ok(await data('pendingCoachAssignments/teamC'));
       assert.ok(await data('pendingCoachAssignments/teamD'));
+    });
+
+    it('a new user invited by two clubs joins only the first one on sign-in', async () => {
+      await seed(env, {
+        'clubMembers/owner2_club2': member('owner2', 'club2', ['Presidente']),
+        'teams/teamB': team('teamB', { clubId: 'club2', pendingCoachEmail: 'invited@example.test' }),
+        'pendingCoachAssignments/teamB': pendingAssignment('teamB', 'club2', 'invited@example.test'),
+      });
+
+      const res = await accept('invited');
+
+      assert.deepEqual(res.body, { acceptedTeamIds: ['teamA'], skippedTeamIds: ['teamB'] });
+      assert.equal(await data('clubMembers/invited_club2'), null);
+      assert.ok(await data('pendingCoachAssignments/teamB'));
     });
 
     it('answers an empty result when the email has no invitation', async () => {
       const res = await accept('outsider');
       assert.equal(res.statusCode, 200);
       assert.deepEqual(res.body, { acceptedTeamIds: [], skippedTeamIds: [] });
+    });
+
+    it('skips an invitation to a new club for a user who already belongs to another club', async () => {
+      await seed(env, { 'clubMembers/invited_club2': member('invited', 'club2', ['Presidente']) });
+
+      const res = await accept('invited');
+
+      assert.deepEqual(res.body, { acceptedTeamIds: [], skippedTeamIds: ['teamA'] });
+      assert.equal((await data('teams/teamA')).assignedCoachId, null);
+      assert.equal(await data('clubMembers/invited_club1'), null);
+      assert.ok(await data('pendingCoachAssignments/teamA'));
+      assert.deepEqual((await data('clubMembers/invited_club2')).roles, ['Presidente']);
+    });
+
+    it('accepts an invitation to a club the user already belongs to', async () => {
+      await seed(env, {
+        'clubMembers/invited_club1': member('invited', 'club1', ['Staff']),
+        'clubMembers/invited_club2': member('invited', 'club2', ['Coach']),
+      });
+
+      const res = await accept('invited');
+
+      assert.deepEqual(res.body, { acceptedTeamIds: ['teamA'], skippedTeamIds: [] });
+      assert.deepEqual((await data('clubMembers/invited_club1')).roles, ['Staff', 'Coach']);
     });
 
     it('accepts a null teamId as no teamId', async () => {

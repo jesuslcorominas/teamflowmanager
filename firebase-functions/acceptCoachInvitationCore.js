@@ -16,6 +16,11 @@
  * POST /acceptCoachInvitation
  * Header: Authorization: Bearer <firebase id token>
  * Body: { teamId?: string }  without teamId, every assignment of the caller's email
+ *
+ * Without teamId the call is made on sign-in, with no action of the user: an invitation
+ * to a club where the user has no membership is then skipped if they already belong to
+ * another club, so nobody is moved into a club they did not choose. With teamId the
+ * user opened that team's invitation link and it is accepted.
  * 200: { acceptedTeamIds: string[], skippedTeamIds: string[] }
  * 400 invalid-argument | missing-profile, 401, 403 unverified-email,
  * 404 no-invitation (only with teamId), 405, 500 internal
@@ -77,7 +82,7 @@ function createAcceptCoachInvitationHandler({ getDb, verifyIdToken, getUser }) {
       const acceptedTeamIds = [];
       const skippedTeamIds = [];
       for (const id of teamIds) {
-        const accepted = await acceptInTransaction(db, decoded.uid, profile, id);
+        const accepted = await acceptInTransaction(db, decoded.uid, profile, id, teamId !== null);
         (accepted ? acceptedTeamIds : skippedTeamIds).push(id);
       }
 
@@ -192,7 +197,7 @@ function hasCoach(teamData) {
  * change made since the lookup (assignment removed, coach assigned, team archived)
  * is respected. Returns true when the team ends up coached by the caller.
  */
-async function acceptInTransaction(db, uid, profile, teamId) {
+async function acceptInTransaction(db, uid, profile, teamId, explicit) {
   const assignmentRef = db.collection(ASSIGNMENTS_COLLECTION).doc(teamId);
   const teamRef = db.collection('teams').doc(teamId);
 
@@ -213,6 +218,14 @@ async function acceptInTransaction(db, uid, profile, teamId) {
     const memberId = `${uid}_${assignment.clubId}`;
     const memberRef = db.collection('clubMembers').doc(memberId);
     const memberSnapshot = await tx.get(memberRef);
+
+    if (!memberSnapshot.exists && !explicit) {
+      // The membership in this club is missing, so any membership found is of another club.
+      const otherMemberships = await tx.get(
+        db.collection('clubMembers').where('userId', '==', uid).limit(1),
+      );
+      if (!otherMemberships.empty) return false;
+    }
 
     // Also when the team is already theirs: the membership may still be missing.
     tx.update(teamRef, { assignedCoachId: uid, pendingCoachEmail: null });
