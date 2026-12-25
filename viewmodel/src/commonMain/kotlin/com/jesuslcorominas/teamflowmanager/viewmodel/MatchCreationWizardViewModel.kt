@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlin.coroutines.cancellation.CancellationException
 
 class MatchCreationWizardViewModel(
     private val matchId: String,
@@ -166,7 +167,16 @@ class MatchCreationWizardViewModel(
             val team = getTeamUseCase.invoke().first()
             teamType = team?.teamType ?: TeamType.FOOTBALL_5
             team?.clubId?.let { clubId ->
-                _homeGround.value = getClubByIdUseCase.invoke(clubId)?.homeGround
+                // A club that cannot be read is treated as no club: the wizard works without a home ground.
+                _homeGround.value =
+                    try {
+                        getClubByIdUseCase.invoke(clubId)?.homeGround
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        crashReporter.recordException(e)
+                        null
+                    }
             }
             if (!isHomeManuallySet) {
                 _isHome.value = computeIsHomeDefault(location, _homeGround.value)

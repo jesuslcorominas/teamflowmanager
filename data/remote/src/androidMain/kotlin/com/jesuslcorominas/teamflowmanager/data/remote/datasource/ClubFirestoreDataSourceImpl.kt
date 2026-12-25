@@ -2,6 +2,7 @@ package com.jesuslcorominas.teamflowmanager.data.remote.datasource
 
 import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.ClubFirestoreModel
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.toDomain
@@ -39,6 +40,11 @@ class ClubFirestoreDataSourceImpl(
             modelWithId.toDomain()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: FirebaseFirestoreException) {
+            // Only the club owner and its members can read a club; for anyone else it is not
+            // available. Same behaviour as the iOS data source.
+            Log.w(TAG, "Club not available for the current user (id: $id)", e)
+            null
         } catch (e: Exception) {
             Log.e(TAG, "Error getting club by id from Firestore", e)
             throw e

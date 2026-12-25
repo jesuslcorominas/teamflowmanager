@@ -97,7 +97,12 @@ service cloud.firestore {
     // =======================================================================
 
     match /clubs/{clubId} {
-      allow read: if isAuthenticated();
+      // Only the owner and the club's members read it. Joining by invitation code goes
+      // through the joinClub function, which looks the code up on the server.
+      allow read: if isAuthenticated() && (
+        resource.data.ownerId == request.auth.uid ||
+        isClubMember(clubId)
+      );
 
       allow create: if isAuthenticated() &&
         request.resource.data.ownerId == request.auth.uid;
@@ -121,21 +126,10 @@ service cloud.firestore {
         return memberId == request.resource.data.userId + '_' + request.resource.data.clubId;
       }
 
-      // Joining a club on one's own is only possible as Coach or Staff. Presidente is only
-      // granted by the club owner.
-      function selfJoinRolesOnly() {
-        return request.resource.data.roles is list &&
-          request.resource.data.roles.size() > 0 &&
-          request.resource.data.roles.toSet().hasOnly(['Coach', 'Staff']);
-      }
-
-      allow create: if isAuthenticated() && memberIdMatchesData(memberId) && (
-        isClubOwner(request.resource.data.clubId) || (
-          request.resource.data.userId == request.auth.uid &&
-          selfJoinRolesOnly() &&
-          exists(/databases/$(database)/documents/clubs/$(request.resource.data.clubId))
-        )
-      );
+      // From the client only the club owner creates memberships (their own Presidente one
+      // when creating the club). Everyone else joins through the joinClub function.
+      allow create: if isAuthenticated() && memberIdMatchesData(memberId) &&
+        isClubOwner(request.resource.data.clubId);
 
       // userId and clubId never change, so the id keeps matching them.
       allow update: if isAuthenticated() &&
@@ -160,8 +154,14 @@ service cloud.firestore {
       // pendingCoachEmail to them.
       allow read: if isAuthenticated() && (resource == null || isCoachOrPresidentOf(resource.data));
 
+      // A team is only linked to a club whose owner or member is the one writing it.
+      function newClubIsWritersClub() {
+        let clubId = request.resource.data.get('clubId', null);
+        return clubId in [null, ''] || isClubOwner(clubId) || isClubMember(clubId);
+      }
+
       // A team is always created active: archiving it is an update, and only for a president.
-      allow create: if isAuthenticated() &&
+      allow create: if isAuthenticated() && newClubIsWritersClub() &&
         request.resource.data.get('archived', false) == false &&
         request.resource.data.get('archivedCoachId', null) == null && (
         request.resource.data.assignedCoachId == request.auth.uid || (
@@ -178,11 +178,12 @@ service cloud.firestore {
           request.resource.data.get('archivedCoachId', null) == resource.data.get('archivedCoachId', null);
       }
 
-      // A coach may link a team without club to one, but never move it to another: they could be
-      // president there and archive it.
+      // A coach may link a team without club to one of their own clubs, but never move it to
+      // another: they could be president there and archive it.
       function clubUnchangedOrFirstSet() {
-        return resource.data.get('clubId', null) in [null, ''] ||
-          request.resource.data.get('clubId', null) == resource.data.clubId;
+        return request.resource.data.get('clubId', null) == resource.data.get('clubId', null) || (
+          resource.data.get('clubId', null) in [null, ''] && newClubIsWritersClub()
+        );
       }
 
       function archivedTeamHasNoCoach() {

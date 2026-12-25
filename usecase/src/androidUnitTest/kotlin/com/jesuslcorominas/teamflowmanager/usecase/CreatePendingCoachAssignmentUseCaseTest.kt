@@ -70,6 +70,16 @@ class CreatePendingCoachAssignmentUseCaseTest {
     }
 
     @Test
+    fun `the invitation email is stored trimmed and in lower case`() = runTest {
+        coEvery { teamRepository.getTeamById("team1") } returns team
+
+        useCase("team1", "  Coach@Test.COM ")
+
+        coVerify { pendingRepository.create("team1", "club1", "coach@test.com") }
+        coVerify { teamRepository.updateTeamPendingCoachEmail("team1", "coach@test.com") }
+    }
+
+    @Test
     fun `a pending assignment for an archived team fails without writing`() = runTest {
         coEvery { teamRepository.getTeamById("team1") } returns team.copy(archived = true)
 

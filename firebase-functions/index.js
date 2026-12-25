@@ -26,6 +26,10 @@ exports.joinClub = require('./joinClub').joinClub;
 exports.createClub = require('./clubCodes').createClub;
 exports.regenerateInvitationCode = require('./clubCodes').regenerateInvitationCode;
 
+// Accepting a coach invitation sent by email: the server matches the caller's verified
+// email with the pending assignment and writes the team and the membership together.
+exports.acceptCoachInvitation = require('./acceptCoachInvitation').acceptCoachInvitation;
+
 // Notifications sent on behalf of an authenticated caller.
 exports.notifyClubMember = require('./notifications').notifyClubMember;
 exports.claimDeviceToken = require('./notifications').claimDeviceToken;

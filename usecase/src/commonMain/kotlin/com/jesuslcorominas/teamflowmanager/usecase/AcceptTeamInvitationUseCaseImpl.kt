@@ -1,82 +1,29 @@
 package com.jesuslcorominas.teamflowmanager.usecase
 
-import com.jesuslcorominas.teamflowmanager.domain.model.ClubRole
 import com.jesuslcorominas.teamflowmanager.domain.model.Team
 import com.jesuslcorominas.teamflowmanager.domain.usecase.AcceptTeamInvitationUseCase
-import com.jesuslcorominas.teamflowmanager.domain.usecase.GetCurrentUserUseCase
-import com.jesuslcorominas.teamflowmanager.usecase.repository.ClubMemberRepository
+import com.jesuslcorominas.teamflowmanager.usecase.repository.PendingCoachAssignmentRepository
 import com.jesuslcorominas.teamflowmanager.usecase.repository.TeamRepository
-import kotlinx.coroutines.flow.first
 
+/**
+ * Accepts the invitation of one team on the server, which checks that the signed-in user's
+ * verified email has a pending assignment for it and writes the team and the membership.
+ */
 internal class AcceptTeamInvitationUseCaseImpl(
+    private val pendingCoachAssignmentRepository: PendingCoachAssignmentRepository,
     private val teamRepository: TeamRepository,
-    private val clubMemberRepository: ClubMemberRepository,
-    private val getCurrentUser: GetCurrentUserUseCase,
 ) : AcceptTeamInvitationUseCase {
     override suspend fun invoke(teamId: String): Team {
-        // Validate input
         require(teamId.isNotBlank()) {
             "Team ID cannot be blank"
         }
 
-        // Get current authenticated user
-        val currentUser =
-            getCurrentUser().first()
-                ?: throw IllegalStateException("User must be authenticated to accept team invitation")
-
-        // Validate user data
-        require(currentUser.displayName?.isNotBlank() == true) {
-            "User display name is required to accept team invitation"
-        }
-        require(currentUser.email?.isNotBlank() == true) {
-            "User email is required to accept team invitation"
+        val result = pendingCoachAssignmentRepository.acceptInvitations(teamId)
+        check(teamId in result.acceptedTeamIds) {
+            "The invitation could not be accepted: the team is archived, in another club or already has a coach"
         }
 
-        // Get the team
-        val team =
-            teamRepository.getTeamById(teamId)
-                ?: throw IllegalArgumentException("Team not found: $teamId")
-
-        require(!team.archived) {
-            "Team is archived"
-        }
-
-        // Verify team has no coach yet
-        require(team.coachId == null) {
-            "Team already has a coach assigned"
-        }
-
-        // Verify team belongs to a club
-        require(team.clubId != null) {
-            "Team must belong to a club to accept invitation"
-        }
-
-        try {
-            // TODO: Implement Firestore transaction or batch write for atomicity
-            // Currently, these are two separate operations which could fail independently
-            // causing data inconsistency. This should be refactored to use Firestore
-            // batch writes or transactions to ensure both operations succeed or fail together.
-
-            // Step 1: Update team's coachId
-            teamRepository.updateTeamCoachId(
-                teamId = teamId,
-                coachId = currentUser.id,
-            )
-
-            // Step 2: Create or update club member with Coach role
-            clubMemberRepository.createOrUpdateClubMember(
-                userId = currentUser.id,
-                name = currentUser.displayName!!,
-                email = currentUser.email!!,
-                clubId = team.clubId!!,
-                roles = listOf(ClubRole.COACH.roleName),
-            )
-
-            // Return updated team
-            return team.copy(coachId = currentUser.id)
-        } catch (e: Exception) {
-            // If member creation failed but team coachId was updated, we have inconsistent data
-            throw IllegalStateException("Failed to accept team invitation: ${e.message}", e)
-        }
+        return teamRepository.getTeamById(teamId)
+            ?: throw IllegalStateException("Team not found after accepting the invitation: $teamId")
     }
 }
