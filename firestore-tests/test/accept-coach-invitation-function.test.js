@@ -159,7 +159,7 @@ describe('accept coach invitation (server)', () => {
     });
 
     it('rejects a malformed teamId', async () => {
-      for (const teamId of ['', '  ', 'teams/teamA', 42, 'x'.repeat(129)]) {
+      for (const teamId of ['', '  ', 'teams/teamA', 42, 'x'.repeat(129), '.', '..', '__teamA__']) {
         const res = await accept('invited', { teamId });
         assert.equal(res.statusCode, 400, String(teamId));
         assert.deepEqual(res.body, { error: 'invalid-argument' });
@@ -294,7 +294,7 @@ describe('accept coach invitation (server)', () => {
     });
   });
 
-  it('only removes the leftover invitation when the team is already theirs', async () => {
+  it('removes the leftover invitation and completes the membership when the team is already theirs', async () => {
     await seed(env, {
       'teams/teamA': team('teamA', {
         clubId: 'club1', assignedCoachId: 'invited', pendingCoachEmail: 'invited@example.test',
@@ -304,7 +304,26 @@ describe('accept coach invitation (server)', () => {
     assert.deepEqual(res.body, { acceptedTeamIds: ['teamA'], skippedTeamIds: [] });
     assert.equal((await data('teams/teamA')).pendingCoachEmail, null);
     assert.equal(await data('pendingCoachAssignments/teamA'), null);
-    assert.equal(await data('clubMembers/invited_club1'), null);
+    assert.deepEqual((await data('clubMembers/invited_club1')).roles, ['Coach']);
+  });
+
+  it('answers accepted when the invitation was already accepted by the same user', async () => {
+    await accept('invited');
+    const res = await accept('invited', { teamId: 'teamA' });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, { acceptedTeamIds: ['teamA'], skippedTeamIds: [] });
+  });
+
+  it('stores the name trimmed and bounded', async () => {
+    displayNames.invited = `  ${'N'.repeat(150)}  `;
+    await accept('invited', { teamId: 'teamA' }, 'nameless');
+    assert.equal((await data('clubMembers/invited_club1')).name, 'N'.repeat(100));
+  });
+
+  it('replaces roles that are not a list with Coach', async () => {
+    await seed(env, { 'clubMembers/invited_club1': { ...member('invited', 'club1', []), roles: 'Staff' } });
+    await accept('invited', { teamId: 'teamA' });
+    assert.deepEqual((await data('clubMembers/invited_club1')).roles, ['Coach']);
   });
 
   describe('without teamId', () => {

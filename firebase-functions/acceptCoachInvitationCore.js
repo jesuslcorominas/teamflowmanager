@@ -27,6 +27,8 @@ const ASSIGNMENTS_COLLECTION = 'pendingCoachAssignments';
 
 const MAX_TEAM_ID_LENGTH = 128;
 
+const MAX_NAME_LENGTH = 100;
+
 class HttpError extends Error {
   constructor(status, code) {
     super(code);
@@ -65,6 +67,10 @@ function createAcceptCoachInvitationHandler({ getDb, verifyIdToken, getUser }) {
 
       const teamIds = await findAssignedTeamIds(db, email, decoded.email.trim(), teamId);
       if (teamId && teamIds.length === 0) {
+        // Another request of the same user may have accepted it a moment ago.
+        if (await isCoachOf(db, decoded.uid, teamId)) {
+          return res.status(200).json({ acceptedTeamIds: [teamId], skippedTeamIds: [] });
+        }
         throw new HttpError(404, 'no-invitation');
       }
 
@@ -123,7 +129,9 @@ function parseTeamId(body) {
     typeof raw !== 'string' ||
     raw.trim() === '' ||
     raw.length > MAX_TEAM_ID_LENGTH ||
-    raw.includes('/')
+    raw.includes('/') ||
+    /^\.\.?$/.test(raw) ||
+    /^__.*__$/.test(raw)
   ) {
     throw new HttpError(400, 'invalid-argument');
   }
@@ -144,7 +152,7 @@ async function resolveProfile(decoded, email, getUser) {
   if (!name) {
     throw new HttpError(400, 'missing-profile');
   }
-  return { name, email };
+  return { name: name.trim().slice(0, MAX_NAME_LENGTH), email };
 }
 
 function nonBlank(value) {
@@ -167,6 +175,11 @@ async function findAssignedTeamIds(db, email, tokenEmail, teamId) {
   return snapshot.docs
     .filter((doc) => normalizeEmail(doc.data().email) === email)
     .map((doc) => doc.id);
+}
+
+async function isCoachOf(db, uid, teamId) {
+  const snapshot = await db.collection('teams').doc(teamId).get();
+  return snapshot.exists && snapshot.data().assignedCoachId === uid;
 }
 
 function hasCoach(teamData) {
@@ -195,22 +208,18 @@ async function acceptInTransaction(db, uid, profile, teamId) {
     if (teamData.archived === true) return false;
     if (!assignment.clubId || teamData.clubId !== assignment.clubId) return false;
 
-    if (hasCoach(teamData)) {
-      if (teamData.assignedCoachId !== uid) return false;
-      // Already theirs: only the leftover invitation goes.
-      tx.update(teamRef, { pendingCoachEmail: null });
-      tx.delete(assignmentRef);
-      return true;
-    }
+    if (hasCoach(teamData) && teamData.assignedCoachId !== uid) return false;
 
     const memberId = `${uid}_${assignment.clubId}`;
     const memberRef = db.collection('clubMembers').doc(memberId);
     const memberSnapshot = await tx.get(memberRef);
 
+    // Also when the team is already theirs: the membership may still be missing.
     tx.update(teamRef, { assignedCoachId: uid, pendingCoachEmail: null });
 
     if (memberSnapshot.exists) {
-      const existing = memberSnapshot.data().roles || [];
+      const roles = memberSnapshot.data().roles;
+      const existing = Array.isArray(roles) ? roles : [];
       if (!existing.includes(ROLE_COACH)) {
         tx.update(memberRef, { roles: [...existing, ROLE_COACH] });
       }

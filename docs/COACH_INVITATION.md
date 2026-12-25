@@ -35,7 +35,7 @@ invitación se resuelve en su propia transacción:
 - **Se acepta:** el equipo pasa a `assignedCoachId = uid` y `pendingCoachEmail = null`; se crea
   la ficha `clubMembers/{uid}_{clubId}` con rol `Coach` (sin campo `id`), o se añade `Coach` a la
   que ya hubiera, conservando sus roles; y se borra la invitación.
-- **Ya era su equipo:** solo se borran la invitación y `pendingCoachEmail`.
+- **Ya era su equipo:** se borran la invitación y `pendingCoachEmail`, y se completa la ficha `Coach` si faltaba. Si la invitación ya se aceptó en otra llamada, la respuesta con `teamId` también es aceptada.
 - **Se salta**, sin escribir nada: el equipo no existe, está archivado, es de otro club o ya
   tiene otro entrenador. La invitación queda para que la resuelva el Presidente.
 
