@@ -118,7 +118,9 @@ async function deleteAccountCascade(uid) {
       await transferClubOwnership(db, clubId, successor);
       clubsTransferred.push({ clubId, newOwnerId: successor.data().userId });
     } else {
-      // The owner is the only member left, so nothing survives them.
+      // The owner is the only member left, so nothing survives them. Its codes stop working
+      // now, before its teams are looked up, so nobody joins it while it is being deleted.
+      await revokeClubInvitationCodes(db, clubId);
       clubsToDelete.push(clubId);
     }
   }
@@ -328,11 +330,14 @@ async function deleteTeamCascade(db, teamId) {
  * document itself (recursiveDelete covers the subcollections).
  */
 async function deleteClubRemains(db, clubId) {
+  // Already done when the club was chosen for deletion; repeated here, before the members
+  // are looked up, so this function is safe on its own. It is idempotent.
+  await revokeClubInvitationCodes(db, clubId);
+
   const members = await db.collection('clubMembers').where('clubId', '==', clubId).get();
   await deleteDocs(db, members.docs);
 
   await db.recursiveDelete(db.collection('presidentNotifications').doc(clubId));
-  await revokeClubInvitationCodes(db, clubId);
   await db.recursiveDelete(db.collection('clubs').doc(clubId));
 }
 

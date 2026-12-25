@@ -139,7 +139,10 @@ function createRegenerateInvitationCodeHandler({
         createdAt: now(),
       });
       // The previous code stays in the index, revoked, so it never resolves again: not even
-      // when another club carries it in its field.
+      // when another club carries it in its field. A code without index document is revoked
+      // too even if another club carries it: once this club drops it, that club would be its
+      // only carrier and would receive whoever was invited to this one. An index document of
+      // another club is left alone.
       if (previousRef && (!previous.exists || previous.data().clubId === clubId)) {
         tx.set(previousRef, { clubId, revokedAt: now() }, { merge: true });
       }
@@ -167,19 +170,31 @@ async function pickFreeCode(tx, db, generateCode) {
 }
 
 /**
- * Account deletion revokes the codes of a club it deletes. The index documents stay, with
+ * Account deletion revokes the codes of a club it deletes: the ones in the index and the
+ * club's current code when it has no index document yet. The index documents stay, with
  * only the club id and dates, so those codes are never handed out or resolved again.
+ * The current code is revoked even if another club carries it, for the same reason as
+ * when it is renewed; an index document of another club is left alone.
  */
 async function revokeClubInvitationCodes(db, clubId, nowMs = Date.now()) {
-  const snapshot = await db.collection(INVITATION_CODES_COLLECTION).where('clubId', '==', clubId).get();
-  if (snapshot.empty) return;
-  const batch = db.batch();
-  snapshot.docs.forEach((doc) => {
-    if (doc.data().revokedAt === undefined || doc.data().revokedAt === null) {
-      batch.update(doc.ref, { revokedAt: nowMs });
+  await db.runTransaction(async (tx) => {
+    const indexed = await tx.get(
+      db.collection(INVITATION_CODES_COLLECTION).where('clubId', '==', clubId),
+    );
+    const club = await tx.get(db.collection('clubs').doc(clubId));
+    const code = club.exists ? club.data().invitationCode : null;
+    const currentRef = isPlainId(code) ? db.collection(INVITATION_CODES_COLLECTION).doc(code) : null;
+    const current = currentRef ? await tx.get(currentRef) : null;
+
+    indexed.docs.forEach((doc) => {
+      if (doc.data().revokedAt === undefined || doc.data().revokedAt === null) {
+        tx.update(doc.ref, { revokedAt: nowMs });
+      }
+    });
+    if (currentRef && !current.exists) {
+      tx.set(currentRef, { clubId, revokedAt: nowMs });
     }
   });
-  await batch.commit();
 }
 
 /** Shared request plumbing: POST only, no CORS (native clients), bearer token, error mapping. */

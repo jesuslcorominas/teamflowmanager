@@ -271,6 +271,16 @@ describe('club creation and invitation codes (server)', () => {
       assert.deepEqual((await read('invitationCodes/LGCY2345')).data(), { clubId: 'legacy', revokedAt: NOW });
     });
 
+    it('revokes a previous code without index even when another club carries it', async () => {
+      await seed(env, {
+        'clubs/legacy': { ...club('legacy', 'owner2'), invitationCode: 'LGCY2345' },
+        'clubs/copycat': { ...club('copycat', 'other'), invitationCode: 'LGCY2345' },
+      });
+      const res = await regenerate('owner2', 'legacy', { generateCode: codesInOrder('NEWC2345') });
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual((await read('invitationCodes/LGCY2345')).data(), { clubId: 'legacy', revokedAt: NOW });
+    });
+
     it('leaves alone the index of another club that carries the same previous code', async () => {
       await seed(env, { 'clubs/copycat': { ...club('copycat', 'owner2'), invitationCode: 'ABCD2345' } });
       const res = await regenerate('owner2', 'copycat', { generateCode: codesInOrder('NEWC2345') });
@@ -325,7 +335,34 @@ describe('club creation and invitation codes (server)', () => {
       assert.deepEqual((await read('invitationCodes/ABCD2345')).data(), { clubId: 'club1', createdAt: NOW, revokedAt: NOW });
       assert.equal((await read('invitationCodes/OLDC2345')).data().revokedAt, NOW - 1);
       assert.deepEqual((await read('invitationCodes/QTHR2345')).data(), { clubId: 'club2', createdAt: NOW });
-      await revokeClubInvitationCodes(db, 'missing', NOW);
+      await revokeClubInvitationCodes(db, 'club1', NOW + 1);
+      assert.equal((await read('invitationCodes/ABCD2345')).data().revokedAt, NOW);
+    });
+
+    it('writes nothing for a missing club or a code that is not a plain id', async () => {
+      await seed(env, {
+        'clubs/oddCode': { ...club('oddCode', 'owner2'), invitationCode: 'a/b' },
+        'clubs/numberCode': { ...club('numberCode', 'owner2'), invitationCode: 42 },
+      });
+      for (const clubId of ['missing', 'oddCode', 'numberCode']) {
+        await revokeClubInvitationCodes(db, clubId, NOW);
+      }
+      assert.equal(await count('invitationCodes'), 1);
+    });
+
+    it('revokes the current code of a deleted club that has no index document', async () => {
+      await seed(env, {
+        'clubs/legacy': { ...club('legacy', 'owner2'), invitationCode: 'LGCY2345' },
+        'clubs/copycat': { ...club('copycat', 'other'), invitationCode: 'LGCY2345' },
+      });
+      await revokeClubInvitationCodes(db, 'legacy', NOW);
+      assert.deepEqual((await read('invitationCodes/LGCY2345')).data(), { clubId: 'legacy', revokedAt: NOW });
+    });
+
+    it('leaves alone the index document of another club with the same code', async () => {
+      await seed(env, { 'clubs/copycat': { ...club('copycat', 'other'), invitationCode: 'ABCD2345' } });
+      await revokeClubInvitationCodes(db, 'copycat', NOW);
+      assert.deepEqual((await read('invitationCodes/ABCD2345')).data(), { clubId: 'club1', createdAt: NOW });
     });
   });
 });
