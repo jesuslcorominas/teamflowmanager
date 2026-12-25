@@ -1,6 +1,7 @@
 package com.jesuslcorominas.teamflowmanager.data.core.repository
 
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubDataSource
+import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubFunctionsDataSource
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubJoinDataSource
 import com.jesuslcorominas.teamflowmanager.domain.model.Club
 import com.jesuslcorominas.teamflowmanager.domain.model.ClubJoin
@@ -18,13 +19,15 @@ class ClubRepositoryImplTest {
 
     private lateinit var clubDataSource: ClubDataSource
     private lateinit var clubJoinDataSource: ClubJoinDataSource
+    private lateinit var clubFunctionsDataSource: ClubFunctionsDataSource
     private lateinit var repository: ClubRepositoryImpl
 
     @Before
     fun setup() {
         clubDataSource = mockk(relaxed = true)
         clubJoinDataSource = mockk()
-        repository = ClubRepositoryImpl(clubDataSource, clubJoinDataSource)
+        clubFunctionsDataSource = mockk()
+        repository = ClubRepositoryImpl(clubDataSource, clubJoinDataSource, clubFunctionsDataSource)
     }
 
     private fun createClub(
@@ -39,23 +42,17 @@ class ClubRepositoryImplTest {
         invitationCode = invitationCode,
     )
 
-    // --- createClubWithOwner ---
+    // --- createClub ---
 
     @Test
-    fun `givenClubDetails_whenCreateClubWithOwner_thenReturnsCreatedClub`() = runTest {
-        val clubName = "My Club"
-        val userId = "user-abc"
-        val userName = "John Doe"
-        val userEmail = "john@example.com"
-        val expectedClub = createClub(name = clubName, ownerId = userId)
-        coEvery {
-            clubDataSource.createClubWithOwner(clubName, userId, userName, userEmail)
-        } returns expectedClub
+    fun `givenName_whenCreateClub_thenDelegatesToClubFunctions`() = runTest {
+        val expectedClub = createClub(name = "My Club")
+        coEvery { clubFunctionsDataSource.createClub("My Club") } returns expectedClub
 
-        val result = repository.createClubWithOwner(clubName, userId, userName, userEmail)
+        val result = repository.createClub("My Club")
 
         assertEquals(expectedClub, result)
-        coVerify { clubDataSource.createClubWithOwner(clubName, userId, userName, userEmail) }
+        coVerify(exactly = 1) { clubFunctionsDataSource.createClub("My Club") }
     }
 
     // --- getClubById, regenerateInvitationCode, updateClub ---
@@ -70,9 +67,10 @@ class ClubRepositoryImplTest {
 
     @Test
     fun `givenId_whenRegenerateInvitationCode_thenReturnsNewCode`() = runTest {
-        coEvery { clubDataSource.regenerateInvitationCode("club-firestore-id") } returns "NEWCODE1"
+        coEvery { clubFunctionsDataSource.regenerateInvitationCode("club-firestore-id") } returns "NEWCODE1"
 
         assertEquals("NEWCODE1", repository.regenerateInvitationCode("club-firestore-id"))
+        coVerify(exactly = 1) { clubFunctionsDataSource.regenerateInvitationCode("club-firestore-id") }
     }
 
     @Test

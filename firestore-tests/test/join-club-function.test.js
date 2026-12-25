@@ -70,6 +70,25 @@ function withFailingMemberWrites(db) {
   });
 }
 
+// Runs `change` right before the join transaction (the second one: the first counts the
+// attempt), after the code was looked up outside it, as a concurrent writer would.
+function withChangeBeforeJoin(db, change) {
+  let transactions = 0;
+  return new Proxy(db, {
+    get(target, prop) {
+      if (prop === 'runTransaction') {
+        return async (fn) => {
+          transactions += 1;
+          if (transactions === 2) await change();
+          return target.runTransaction(fn);
+        };
+      }
+      const value = target[prop];
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
 describe('join club by invitation code (server)', () => {
   let env;
   let app;
@@ -203,8 +222,8 @@ describe('join club by invitation code (server)', () => {
       const res = await join('joiner', 'ABCD2345');
       assert.equal(res.statusCode, 200);
       assert.deepEqual(res.body, { clubId: 'club1', roles: ['Staff'], linkedTeamId: null });
+      // No id field: the Android model reads the id from the document path.
       assert.deepEqual((await read('clubMembers/joiner_club1')).data(), {
-        id: 'joiner_club1',
         userId: 'joiner',
         name: 'User joiner',
         email: 'joiner@example.test',
@@ -322,6 +341,134 @@ describe('join club by invitation code (server)', () => {
     it('does not spend attempts on a successful join', async () => {
       assert.equal((await join('joiner', 'ABCD2345')).statusCode, 200);
       assert.equal((await read('joinClubAttempts/joiner')).exists, false);
+    });
+  });
+
+  describe('changes between the code lookup and the join', () => {
+    const joinWithChange = (change) => call(
+      request({ token: 'uid:joiner', body: { invitationCode: 'ABCD2345' } }),
+      { getDb: () => withChangeBeforeJoin(db, change) },
+    );
+
+    it('turns the code down when the club renews it in between', async () => {
+      await seed(env, { 'invitationCodes/ABCD2345': { clubId: 'club1', createdAt: NOW } });
+      const res = await joinWithChange(() => db.doc('clubs/club1').update({ invitationCode: 'NEWC2345' }));
+      assert.equal(res.statusCode, 404);
+      assert.deepEqual(res.body, { error: 'invalid-code' });
+      assert.equal((await read('clubMembers/joiner_club1')).exists, false);
+    });
+
+    it('turns the code down when it is revoked in between', async () => {
+      await seed(env, { 'invitationCodes/ABCD2345': { clubId: 'club1', createdAt: NOW } });
+      const res = await joinWithChange(() => db.doc('invitationCodes/ABCD2345').update({ revokedAt: NOW }));
+      assert.equal(res.statusCode, 404);
+      assert.equal((await read('clubMembers/joiner_club1')).exists, false);
+    });
+
+    it('turns the code down when the index starts pointing to another club in between', async () => {
+      await seed(env, {
+        'invitationCodes/ABCD2345': { clubId: 'club1', createdAt: NOW },
+        'clubs/other': { ...club('other', 'owner2'), invitationCode: 'ABCD2345' },
+      });
+      const res = await joinWithChange(() => db.doc('invitationCodes/ABCD2345').set({ clubId: 'other', createdAt: NOW }));
+      assert.equal(res.statusCode, 404);
+      assert.equal((await read('clubMembers/joiner_club1')).exists, false);
+      assert.equal((await read('clubMembers/joiner_other')).exists, false);
+    });
+
+    it('turns an unindexed code down when a second club takes it in between, and indexes nothing', async () => {
+      await seed(env, { 'teams/orphan': team('orphan', { assignedCoachId: 'joiner' }) });
+      const res = await joinWithChange(() => db.doc('clubs/copycat').set({
+        ...club('copycat', 'other'), invitationCode: 'ABCD2345',
+      }));
+      assert.equal(res.statusCode, 404);
+      assert.equal((await read('clubMembers/joiner_club1')).exists, false);
+      assert.equal((await read('invitationCodes/ABCD2345')).exists, false);
+      assert.equal((await read('teams/orphan')).data().clubId, null);
+    });
+
+    it('turns an unindexed code down when the index appears for another club in between', async () => {
+      const res = await joinWithChange(() => db.doc('invitationCodes/ABCD2345').set({ clubId: 'other', createdAt: NOW }));
+      assert.equal(res.statusCode, 404);
+      assert.equal((await read('clubMembers/joiner_club1')).exists, false);
+    });
+  });
+
+  describe('code index', () => {
+    it('joins the club the index points to when two clubs carry the same code', async () => {
+      await seed(env, {
+        'clubs/aaaClub': { ...club('aaaClub', 'other'), invitationCode: 'SHRD2345' },
+        'clubs/zzzClub': { ...club('zzzClub', 'owner'), invitationCode: 'SHRD2345' },
+        'invitationCodes/SHRD2345': { clubId: 'zzzClub', createdAt: NOW },
+      });
+      const res = await join('joiner', 'SHRD2345');
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.clubId, 'zzzClub');
+      assert.equal((await read('clubMembers/joiner_aaaClub')).exists, false);
+    });
+
+    it('indexes a club found by its code when no index document exists yet', async () => {
+      assert.equal((await read('invitationCodes/ABCD2345')).exists, false);
+      const res = await join('joiner', 'ABCD2345');
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual((await read('invitationCodes/ABCD2345')).data(), { clubId: 'club1', createdAt: NOW });
+    });
+
+    it('answers invalid-code when two clubs without index carry the code, and writes nothing', async () => {
+      await seed(env, {
+        'clubs/aaaClub': { ...club('aaaClub', 'other'), invitationCode: 'ABCD2345' },
+        'teams/orphan': team('orphan', { assignedCoachId: 'joiner' }),
+      });
+      const res = await join('joiner', 'ABCD2345');
+      assert.equal(res.statusCode, 404);
+      assert.deepEqual(res.body, { error: 'invalid-code' });
+      assert.equal((await read('clubMembers/joiner_club1')).exists, false);
+      assert.equal((await read('clubMembers/joiner_aaaClub')).exists, false);
+      assert.equal((await read('invitationCodes/ABCD2345')).exists, false);
+      assert.equal((await read('teams/orphan')).data().clubId, null);
+    });
+
+    it('answers invalid-code when the indexed club no longer carries the code', async () => {
+      await seed(env, {
+        'clubs/club1': { ...club('club1', 'owner'), invitationCode: 'NEWC2345' },
+        'invitationCodes/ABCD2345': { clubId: 'club1', createdAt: NOW },
+      });
+      const res = await join('joiner', 'ABCD2345');
+      assert.equal(res.statusCode, 404);
+      assert.equal((await read('clubMembers/joiner_club1')).exists, false);
+    });
+
+    it('answers invalid-code for a revoked code, even when another club carries it', async () => {
+      await seed(env, {
+        'clubs/club1': { ...club('club1', 'owner'), invitationCode: 'NEWC2345' },
+        'invitationCodes/ABCD2345': { clubId: 'club1', createdAt: NOW, revokedAt: NOW },
+        'clubs/copycat': { ...club('copycat', 'other'), invitationCode: 'ABCD2345' },
+        'teams/orphan': team('orphan', { assignedCoachId: 'joiner' }),
+      });
+      const res = await join('joiner', 'ABCD2345');
+      assert.equal(res.statusCode, 404);
+      assert.deepEqual(res.body, { error: 'invalid-code' });
+      assert.equal((await read('clubMembers/joiner_copycat')).exists, false);
+      assert.equal((await read('teams/orphan')).data().clubId, null);
+      assert.equal((await read('invitationCodes/ABCD2345')).data().clubId, 'club1');
+    });
+
+    it('keeps the attempt counted when the code is turned down inside the join', async () => {
+      await seed(env, {
+        'clubs/club1': { ...club('club1', 'owner'), invitationCode: 'NEWC2345' },
+        'invitationCodes/ABCD2345': { clubId: 'club1', createdAt: NOW },
+      });
+      assert.equal((await join('joiner', 'ABCD2345')).statusCode, 404);
+      assert.equal((await read('joinClubAttempts/joiner')).data().failures, 1);
+    });
+
+    it('answers invalid-code when the index points to a missing club or to a path', async () => {
+      for (const clubId of ['missing', 'clubs/club1', '']) {
+        await seed(env, { 'invitationCodes/ABCD2345': { clubId, createdAt: NOW } });
+        const res = await join('joiner', 'ABCD2345');
+        assert.equal(res.statusCode, 404, clubId);
+      }
+      assert.equal((await read('clubMembers/joiner_club1')).exists, false);
     });
   });
 

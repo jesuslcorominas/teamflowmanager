@@ -5,16 +5,12 @@ import com.jesuslcorominas.teamflowmanager.domain.model.ClubJoin
 
 interface ClubRepository {
     /**
-     * Create a new club with the current user as owner and president.
+     * Create a new club with the signed-in user as owner and president. The server picks
+     * the club id and its invitation code.
      * @param clubName The name of the club to create
-     * @return The created club with generated invitation code
+     * @return The created club with its invitation code
      */
-    suspend fun createClubWithOwner(
-        clubName: String,
-        currentUserId: String,
-        currentUserName: String,
-        currentUserEmail: String,
-    ): Club
+    suspend fun createClub(clubName: String): Club
 
     /**
      * Join a club with its invitation code. The server checks the code, decides the role

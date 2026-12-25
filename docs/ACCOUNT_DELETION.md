@@ -113,6 +113,8 @@ Y por cada club que se borra entero:
 
 - El resto de filas de `clubMembers` del club
 - `presidentNotifications/{clubId}` completo
+- Los códigos de `invitationCodes` del club quedan revocados (solo guardan el id del club y las
+  fechas), para que no vuelvan a funcionar ni a repartirse
 - `clubs/{clubId}` y sus subcolecciones
 
 > Las colecciones por partido (`goals`, `substitutions`, `playerTimes`, `playerTimeHistory`,

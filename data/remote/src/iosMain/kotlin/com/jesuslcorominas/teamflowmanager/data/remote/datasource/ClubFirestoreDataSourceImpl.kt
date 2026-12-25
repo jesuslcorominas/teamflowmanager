@@ -2,65 +2,22 @@ package com.jesuslcorominas.teamflowmanager.data.remote.datasource
 
 import com.jesuslcorominas.teamflowmanager.data.core.datasource.ClubDataSource
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.ClubFirestoreModel
-import com.jesuslcorominas.teamflowmanager.data.remote.firestore.ClubMemberFirestoreModel
 import com.jesuslcorominas.teamflowmanager.data.remote.firestore.toDomain
-import com.jesuslcorominas.teamflowmanager.data.remote.util.InvitationCodeGenerator
 import com.jesuslcorominas.teamflowmanager.domain.model.Club
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.FirebaseFirestoreException
 
+/**
+ * Reads and edits club documents. Creating a club and renewing its invitation code go
+ * through [ClubFunctionsDataSourceImpl].
+ */
 class ClubFirestoreDataSourceImpl(
     private val firestore: FirebaseFirestore,
 ) : ClubDataSource {
     companion object {
         private const val CLUBS_COLLECTION = "clubs"
-        private const val CLUB_MEMBERS_COLLECTION = "clubMembers"
-        private const val ROLE_PRESIDENTE = "Presidente"
         private const val NAME_FIELD = "name"
         private const val HOME_GROUND_FIELD = "homeGround"
-        private const val INVITATION_CODE_FIELD = "invitationCode"
-    }
-
-    override suspend fun createClubWithOwner(
-        clubName: String,
-        currentUserId: String,
-        currentUserName: String,
-        currentUserEmail: String,
-    ): Club {
-        require(clubName.isNotBlank()) { "Club name cannot be blank" }
-        require(currentUserId.isNotBlank()) { "User ID cannot be blank" }
-        require(currentUserName.isNotBlank()) { "User name cannot be blank" }
-        require(currentUserEmail.isNotBlank()) { "User email cannot be blank" }
-
-        val invitationCode = InvitationCodeGenerator.generate()
-
-        val clubDocRef = firestore.collection(CLUBS_COLLECTION).document
-        val clubId = clubDocRef.id
-
-        val clubModel =
-            ClubFirestoreModel(
-                id = clubId,
-                ownerId = currentUserId,
-                name = clubName,
-                invitationCode = invitationCode,
-            )
-
-        clubDocRef.set(clubModel)
-
-        val clubMemberId = "${currentUserId}_$clubId"
-        val clubMemberModel =
-            ClubMemberFirestoreModel(
-                id = clubMemberId,
-                userId = currentUserId,
-                name = currentUserName,
-                email = currentUserEmail,
-                clubId = clubId,
-                roles = listOf(ROLE_PRESIDENTE),
-            )
-
-        firestore.collection(CLUB_MEMBERS_COLLECTION).document(clubMemberId).set(clubMemberModel)
-
-        return clubModel.toDomain()
     }
 
     override suspend fun getClubById(id: String): Club? {
@@ -72,14 +29,6 @@ class ClubFirestoreDataSourceImpl(
         } catch (e: FirebaseFirestoreException) {
             null
         }
-    }
-
-    override suspend fun regenerateInvitationCode(id: String): String {
-        require(id.isNotBlank()) { "ID cannot be blank" }
-        val newCode = InvitationCodeGenerator.generate()
-        firestore.collection(CLUBS_COLLECTION).document(id)
-            .update(INVITATION_CODE_FIELD to newCode)
-        return newCode
     }
 
     override suspend fun updateClub(
