@@ -1,8 +1,8 @@
 package com.jesuslcorominas.teamflowmanager.domain.model
 
 /**
- * The team has no pending invitation for the signed-in user's verified email. Typed so the UI
- * can show a translated message instead of the exception text.
+ * The team has no pending invitation for the signed-in user's verified email. Typed so callers
+ * can tell it apart from a failed request.
  */
 class CoachInvitationNotFoundException(
     teamId: String,
