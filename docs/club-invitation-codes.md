@@ -29,13 +29,13 @@ Cloud Function (Admin SDK, one Firestore transaction per call)
   A code already in the index, or already carried by a club, is never handed out again: the
   server draws another one (up to 5 times).
 - Renewing a code replaces the club's `invitationCode` and marks the previous code revoked in
-  the index. A revoked code never resolves, even if another club carries it in its field, and is
+  the index. A revoked code never resolves, whichever other club carries the same value in its field, and is
   never handed out again.
 - `joinClub` resolves a code through the index and checks the club still carries it. A club
   created before the index existed is found by its `invitationCode` field when exactly one club
   carries that code, and gets its index document in the same transaction as the membership.
 - Club and membership documents carry no `id` field: the Android models take the id from the
-  document path (`@DocumentId`) and fail to map a document that stores one.
+  document path (`@DocumentId`).
 - Deleting an account that deletes a club revokes the club's codes.
 
 ## App

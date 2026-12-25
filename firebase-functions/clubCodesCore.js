@@ -77,8 +77,7 @@ function createCreateClubHandler({
     return db.runTransaction(async (tx) => {
       const invitationCode = await pickFreeCode(tx, db, generateCode);
 
-      // No `id` field: the Android models take the id from the document (@DocumentId),
-      // and a stored `id` makes them fail to map the document.
+      // No `id` field: the Android models take the id from the document path (@DocumentId).
       tx.create(clubRef, { ownerId: uid, name, invitationCode, homeGround: null });
       tx.create(db.collection(INVITATION_CODES_COLLECTION).doc(invitationCode), {
         clubId,
@@ -138,11 +137,9 @@ function createRegenerateInvitationCodeHandler({
         clubId,
         createdAt: now(),
       });
-      // The previous code stays in the index, revoked, so it never resolves again: not even
-      // when another club carries it in its field. A code without index document is revoked
-      // too even if another club carries it: once this club drops it, that club would be its
-      // only carrier and would receive whoever was invited to this one. An index document of
-      // another club is left alone.
+      // The previous code stays in the index, revoked, so it never resolves again: with or
+      // without an earlier index document, and whichever other club carries the same value in
+      // its field. An index document that belongs to another club is left alone.
       if (previousRef && (!previous.exists || previous.data().clubId === clubId)) {
         tx.set(previousRef, { clubId, revokedAt: now() }, { merge: true });
       }
@@ -173,8 +170,8 @@ async function pickFreeCode(tx, db, generateCode) {
  * Account deletion revokes the codes of a club it deletes: the ones in the index and the
  * club's current code when it has no index document yet. The index documents stay, with
  * only the club id and dates, so those codes are never handed out or resolved again.
- * The current code is revoked even if another club carries it, for the same reason as
- * when it is renewed; an index document of another club is left alone.
+ * As when a code is renewed, this holds whichever other club carries the same value in its
+ * field; an index document that belongs to another club is left alone.
  */
 async function revokeClubInvitationCodes(db, clubId, nowMs = Date.now()) {
   await db.runTransaction(async (tx) => {
