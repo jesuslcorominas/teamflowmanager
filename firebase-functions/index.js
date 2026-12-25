@@ -21,6 +21,10 @@ exports.deleteAccount = require('./accountDeletion').deleteAccount;
 // the membership, so clients never read clubs they do not belong to.
 exports.joinClub = require('./joinClub').joinClub;
 
+// Accepting a coach invitation sent by email: the server matches the caller's verified
+// email with the pending assignment and writes the team and the membership together.
+exports.acceptCoachInvitation = require('./acceptCoachInvitation').acceptCoachInvitation;
+
 // Notifications sent on behalf of an authenticated caller.
 exports.notifyClubMember = require('./notifications').notifyClubMember;
 exports.claimDeviceToken = require('./notifications').claimDeviceToken;

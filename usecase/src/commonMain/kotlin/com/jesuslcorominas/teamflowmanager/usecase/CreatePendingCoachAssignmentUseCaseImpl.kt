@@ -47,7 +47,9 @@ internal class CreatePendingCoachAssignmentUseCaseImpl(
             "User and team must be in the same club"
         }
 
-        pendingCoachAssignmentRepository.create(teamId, clubId, email)
-        teamRepository.updateTeamPendingCoachEmail(teamId, email)
+        // Stored normalized: the server looks invitations up by the email of the signed-in user.
+        val normalizedEmail = email.trim().lowercase()
+        pendingCoachAssignmentRepository.create(teamId, clubId, normalizedEmail)
+        teamRepository.updateTeamPendingCoachEmail(teamId, normalizedEmail)
     }
 }
