@@ -14,10 +14,9 @@ internal class RemoveClubMemberUseCaseImpl(
         clubId: String,
     ) {
         val teams = teamRepository.getTeamsByClub(clubId).first()
-        val coachTeam = teams.find { it.coachId == userId }
-        if (coachTeam != null) {
-            teamRepository.clearTeamCoach(coachTeam.id)
-        }
+        teams
+            .filter { it.coachId == userId }
+            .forEach { teamRepository.clearTeamCoach(it.id) }
         clubMemberRepository.removeClubMember(userId, clubId)
     }
 }

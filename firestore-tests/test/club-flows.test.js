@@ -97,6 +97,22 @@ describe('club flows', () => {
       await assertFails(setDoc(doc(db, 'clubMembers/joiner_club1'), member('joiner', 'club1', ['Staff'])));
     });
 
+    it('a join attempt from the client fails at every step and leaves the team unchanged', async () => {
+      await seed(env, { 'teams/orphanTeam': team('orphanTeam', { assignedCoachId: 'joiner' }) });
+      const db = dbAs(env, 'joiner');
+      // Client-side join: look the club up by code, link the team, create the membership.
+      await assertFails(getDocs(query(collection(db, 'clubs'), where('invitationCode', '==', 'CODE-club1'))));
+      await assertFails(setDoc(doc(db, 'teams/orphanTeam'), { clubId: 'club1' }, { merge: true }));
+      await assertFails(setDoc(doc(db, 'clubMembers/joiner_club1'), member('joiner', 'club1', ['Coach'])));
+
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const teamSnap = await getDoc(doc(ctx.firestore(), 'teams/orphanTeam'));
+        assert.equal(teamSnap.data().clubId, null);
+        const memberSnap = await getDoc(doc(ctx.firestore(), 'clubMembers/joiner_club1'));
+        assert.equal(memberSnap.exists(), false);
+      });
+    });
+
     it('keeps rejecting a full set over an existing membership of a non-owner (current behaviour)', async () => {
       // createOrUpdateClubMember uses set(); over an existing document it is evaluated as an update.
       const db = dbAs(env, U.staff);
